@@ -3,7 +3,6 @@ import '../../core/constants/fulfillment_constants.dart';
 import '../../core/constants/payment_modes.dart';
 import '../../core/services/admin_service.dart';
 import 'admin_shell.dart';
-import '../../core/utils/malaysia_time.dart';
 import '../florist/screens/florist_products_screen.dart';
 import '../support/store_operations_screen.dart';
 import 'admin_dashboard_orders.dart';
@@ -89,10 +88,8 @@ class AdminOverview extends StatelessWidget {
           children: [
             AdminHeading(
               title: 'Dashboard',
-              subtitle:
-                  'Updated ${malaysiaTime(DateTime.fromMillisecondsSinceEpoch((data['generatedAt'] as num? ?? 0).toInt()))}. Refreshes every 30 seconds.',
               actions: [
-                TextButton.icon(
+                OutlinedButton.icon(
                   onPressed: refresh,
                   icon: const Icon(Icons.refresh),
                   label: const Text('Refresh'),
@@ -105,7 +102,7 @@ class AdminOverview extends StatelessWidget {
             AdminMetricGrid(
               metrics: [
                 AdminMetric(
-                  'Live payments this month',
+                  'Payments this month',
                   amount('liveStripePaidSen'),
                   () => orders(
                     payment: 'paid',
@@ -116,7 +113,7 @@ class AdminOverview extends StatelessWidget {
                   icon: Icons.payments_outlined,
                 ),
                 AdminMetric(
-                  'Demo payments this month',
+                  'Simulated payments this month',
                   amount('sandboxPaidSen'),
                   () => orders(
                     payment: 'paid',
@@ -152,9 +149,12 @@ class AdminOverview extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            AdminHeading(
-              title: 'Recent orders',
-              actions: [
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.start,
+              spacing: 8,
+              children: [
+                sectionTitle('Recent orders'),
                 TextButton.icon(
                   onPressed: () => orders(),
                   icon: const Icon(Icons.receipt_long_outlined),

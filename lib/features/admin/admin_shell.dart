@@ -203,6 +203,7 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
           'cards' => 3,
           _ => 0,
         },
+        initialFlowerId: q['tab'] == 'flowers' ? q['flower'] : null,
       ),
       AdminDestination.stock => const AdminInventoryAlerts(),
       AdminDestination.support => const StoreOperationsScreen(),
@@ -264,7 +265,11 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
     } else if (page is AdminOrderDetailScreen) {
       uri = Uri(
         path: '/admin/orders/detail',
-        queryParameters: {'id': page.orderId},
+        queryParameters: {
+          'id': page.orderId,
+          if (_location.destination != AdminDestination.orders)
+            'returnTo': _location.destination.name,
+        },
       );
     } else if (page is AdminRidersScreen) {
       uri = Uri(
@@ -274,7 +279,10 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
     } else if (page is FloristProductsScreen) {
       uri = AdminDestination.inventory.uri;
     } else if (page is FloristInventoryScreen) {
-      uri = Uri(path: '/admin/inventory', queryParameters: {'tab': 'flowers'});
+      uri = Uri(
+        path: '/admin/inventory',
+        queryParameters: {'tab': 'flowers', 'flower': ?page.flowerId},
+      );
     } else if (page is AdminInventoryAlerts) {
       uri = AdminDestination.stock.uri;
     } else if (page is StoreOperationsScreen) {
@@ -303,7 +311,16 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
   void _removed(Page<Object?> page) {
     if (page.key == ValueKey(_location.uri.toString()) &&
         _location.detail != null) {
-      final root = _visited[_location.destination]!.uri;
+      final origin =
+          AdminDestination.values
+              .where(
+                (destination) =>
+                    destination.name ==
+                    _location.uri.queryParameters['returnTo'],
+              )
+              .firstOrNull ??
+          _location.destination;
+      final root = _visited[origin]?.uri ?? origin.uri;
       _go(root);
     }
   }
@@ -328,21 +345,24 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
               drawer: desktop
                   ? null
                   : Drawer(
-                      width: 260,
+                      width: 280,
                       child: _sidebar(context, collapsed: false, drawer: true),
                     ),
               body: Row(
                 children: [
                   if (desktop)
                     SizedBox(
-                      width: _collapsed ? 104 : 224,
+                      width: _collapsed ? 104 : 232,
                       child: _sidebar(context, collapsed: _collapsed),
                     ),
                   Expanded(
                     child: Column(
                       children: [
-                        _toolbar(context, desktop),
-                        _breadcrumbs(context),
+                        SafeArea(
+                          bottom: false,
+                          child: _toolbar(context, desktop),
+                        ),
+                        if (_location.detail != null) _breadcrumbs(context),
                         Expanded(
                           child: Navigator(
                             key: navigatorKey,
@@ -379,18 +399,6 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
                             ],
                           ),
                         ),
-                        if (constraints.maxHeight >= 700 &&
-                            MediaQuery.textScalerOf(context).scale(1) <= 1.3)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Text(
-                              'Bloom & Bunch KL · Administration',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AdminTheme.muted,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -404,18 +412,12 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
   }
 
   Widget _toolbar(BuildContext context, bool desktop) => Container(
-    height: 70,
-    decoration: BoxDecoration(
+    constraints: const BoxConstraints(minHeight: 64),
+    decoration: const BoxDecoration(
       color: Colors.white,
-      boxShadow: [
-        BoxShadow(
-          color: AdminTheme.ink.withValues(alpha: .08),
-          blurRadius: 18,
-          offset: const Offset(0, 3),
-        ),
-      ],
+      border: Border(bottom: BorderSide(color: AdminTheme.border)),
     ),
-    padding: const EdgeInsets.symmetric(horizontal: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     child: Row(
       children: [
         Builder(
@@ -432,27 +434,28 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
             icon: const Icon(Icons.menu, color: AdminTheme.primary),
           ),
         ),
-        if (desktop) ...[
-          const SizedBox(width: 12),
-          const Icon(
-            Icons.local_florist_outlined,
-            size: 19,
-            color: AdminTheme.muted,
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              _location.destination.group,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: AdminTheme.muted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
-          const SizedBox(width: 8),
-          const Text(
-            'Store administration',
-            style: TextStyle(color: AdminTheme.muted),
-          ),
-        ],
-        const Spacer(),
+        ),
         IconButton(
           tooltip: 'Admin alerts',
           onPressed: () => _go(AdminDestination.alerts.uri),
           icon: const Icon(Icons.notifications_outlined),
         ),
         const SizedBox(height: 30, child: VerticalDivider(width: 24)),
-        Flexible(
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: desktop ? 248 : 72),
           child: PopupMenuButton<String>(
             tooltip: 'Admin account',
             onSelected: (value) => _go(
@@ -487,7 +490,7 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
                   ],
                   const CircleAvatar(
                     radius: 17,
-                    backgroundColor: AdminTheme.background,
+                    backgroundColor: AdminTheme.panel,
                     child: Icon(
                       Icons.person_outline,
                       size: 22,
@@ -553,11 +556,13 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
       child: Column(
         children: [
           SizedBox(
-            height: 70,
+            height: 76,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: collapsed
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
                 children: [
                   ClipOval(
                     child: Image.asset(
@@ -570,15 +575,12 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
                   ),
                   if (!collapsed) ...[
                     const SizedBox(width: 10),
-                    const Flexible(
+                    Flexible(
                       child: Text(
-                        'BLOOM & BUNCH\nADMIN',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
+                        'Bloom & Bunch KL',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: Colors.white,
-                          fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
                         ),
                       ),
                     ),
@@ -622,32 +624,6 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
                     drawer,
                   ),
                 ],
-                if (!drawer) ...[
-                  const Divider(
-                    color: Colors.white24,
-                    indent: 16,
-                    endIndent: 16,
-                    height: 28,
-                  ),
-                  Center(
-                    child: IconButton.filledTonal(
-                      tooltip: collapsed
-                          ? 'Expand sidebar'
-                          : 'Collapse sidebar',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: .15),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {
-                        _collapsed = !_collapsed;
-                        notifyListeners();
-                      },
-                      icon: Icon(
-                        collapsed ? Icons.chevron_right : Icons.chevron_left,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -663,24 +639,25 @@ class _AdminRouterDelegate extends RouterDelegate<AdminLocation>
     bool drawer,
   ) {
     final selected = d == _location.destination;
-    final color = selected ? Colors.white : Colors.white.withValues(alpha: .78);
+    final color = selected
+        ? AdminTheme.primaryDark
+        : Colors.white.withValues(alpha: .90);
+    final radius = BorderRadius.circular(10);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Semantics(
         selected: selected,
         button: true,
         child: Tooltip(
           message: collapsed ? d.label : '',
           child: Material(
-            color: selected
-                ? Colors.white.withValues(alpha: .13)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(5),
+            color: selected ? AdminTheme.panel : Colors.transparent,
+            borderRadius: radius,
             child: InkWell(
               key: ValueKey('admin-nav-${d.name}'),
-              borderRadius: BorderRadius.circular(5),
-              hoverColor: Colors.white.withValues(alpha: .1),
-              focusColor: Colors.white.withValues(alpha: .2),
+              borderRadius: radius,
+              hoverColor: color.withValues(alpha: .08),
+              focusColor: color.withValues(alpha: .20),
               onTap: () {
                 if (drawer) Navigator.of(context).pop();
                 _go(_visited[d]?.uri ?? d.uri);

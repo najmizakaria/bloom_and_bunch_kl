@@ -143,10 +143,7 @@ class _AdminStaffScreenState extends State<AdminStaffScreen> {
       (person['roles'] as List).contains('admin')
       ? const Tooltip(
           message: 'Administrator access is protected',
-          child: Padding(
-            padding: EdgeInsets.all(12),
-            child: Icon(Icons.shield_outlined),
-          ),
+          child: AdminBadge('Protected', color: AdminTheme.muted),
         )
       : IconButton(
           tooltip: 'Manage staff access',

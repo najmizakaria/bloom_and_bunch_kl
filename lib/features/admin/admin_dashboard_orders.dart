@@ -104,7 +104,7 @@ class DashboardRecentOrders extends StatelessWidget {
                 children: [
                   if (useColumns)
                     ColoredBox(
-                      color: AdminTheme.background,
+                      color: AdminTheme.panel,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,

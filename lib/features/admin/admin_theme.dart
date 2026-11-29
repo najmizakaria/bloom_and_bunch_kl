@@ -7,7 +7,8 @@ class AdminTheme {
   static const primary = AppColors.primary;
   static const primaryDark = AppColors.primaryDark;
   static const background = AppColors.softBlushStart;
-  static const border = AppColors.inputBorder;
+  static const border = Color(0xFFE8DDD7);
+  static const panel = Color(0xFFF4EDE9);
   static const ink = AppColors.textDark;
   static const muted = AppColors.textMuted;
   static const success = AppColors.success;
@@ -36,13 +37,13 @@ class AdminTheme {
       displayColor: ink,
     );
     const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(6)),
+      borderRadius: BorderRadius.all(Radius.circular(14)),
       side: BorderSide(color: border),
     );
     final button = FilledButton.styleFrom(
       minimumSize: const Size(44, 44),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-      textStyle: text.labelLarge,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
     );
     return ThemeData(
       useMaterial3: true,
@@ -53,12 +54,13 @@ class AdminTheme {
         onSurface: ink,
         secondaryContainer: AppColors.softBlushEnd,
         surfaceContainerLow: AppColors.softBlushStart,
-        outline: AppColors.inputBorder,
+        outline: border,
         error: const Color(0xFFE74A3B),
       ),
       scaffoldBackgroundColor: background,
       textTheme: text,
       dividerColor: border,
+      dividerTheme: const DividerThemeData(color: border),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: ink,
@@ -70,9 +72,13 @@ class AdminTheme {
       cardTheme: CardThemeData(
         color: Colors.white,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
-        shadowColor: ink.withValues(alpha: .12),
+        elevation: 0,
         margin: EdgeInsets.zero,
+        shape: shape,
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         shape: shape,
       ),
       inputDecorationTheme: const InputDecorationTheme(
@@ -80,15 +86,15 @@ class AdminTheme {
         fillColor: Colors.white,
         contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(5)),
+          borderRadius: BorderRadius.all(Radius.circular(9)),
           borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(5)),
+          borderRadius: BorderRadius.all(Radius.circular(9)),
           borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(5)),
+          borderRadius: BorderRadius.all(Radius.circular(9)),
           borderSide: BorderSide(color: primary, width: 2),
         ),
       ),
@@ -96,8 +102,12 @@ class AdminTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(style: button),
       outlinedButtonTheme: OutlinedButtonThemeData(style: button),
       textButtonTheme: TextButtonThemeData(style: button),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        iconColor: primary,
+      ),
       dataTableTheme: DataTableThemeData(
-        headingRowColor: const WidgetStatePropertyAll(background),
+        headingRowColor: const WidgetStatePropertyAll(panel),
         headingTextStyle: text.labelLarge?.copyWith(
           fontWeight: FontWeight.w800,
         ),
@@ -105,11 +115,12 @@ class AdminTheme {
         dataRowMaxHeight: 72,
         dividerThickness: 1,
       ),
-      tabBarTheme: const TabBarThemeData(
+      tabBarTheme: TabBarThemeData(
         labelColor: primary,
         unselectedLabelColor: muted,
         indicatorColor: primary,
         dividerColor: border,
+        labelStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
       ),
       tooltipTheme: const TooltipThemeData(
         waitDuration: Duration(milliseconds: 450),

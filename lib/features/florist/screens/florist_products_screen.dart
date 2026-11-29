@@ -8,8 +8,13 @@ import '../../admin/admin_navigation_scope.dart';
 import '../../admin/admin_layout.dart';
 
 class FloristProductsScreen extends StatefulWidget {
-  const FloristProductsScreen({super.key, this.initialTab = 0});
+  const FloristProductsScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialFlowerId,
+  });
   final int initialTab;
+  final String? initialFlowerId;
   @override
   State<FloristProductsScreen> createState() => FloristProductsScreenState();
 }
@@ -40,68 +45,65 @@ class FloristProductsScreenState extends State<FloristProductsScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: AdminSectionScope.contains(context)
-          ? null
-          : const PageBackButton(),
-      automaticallyImplyLeading: !AdminSectionScope.contains(context),
-      toolbarHeight: AdminSectionScope.contains(context) ? 0 : kToolbarHeight,
-      centerTitle: false,
-      title: const Text('Products'),
-      backgroundColor: AdminSectionScope.contains(context)
-          ? Colors.white
-          : AppColors.primary,
-      foregroundColor: AdminSectionScope.contains(context)
-          ? Theme.of(context).colorScheme.onSurface
-          : Colors.white,
-      bottom: TabBar(
-        isScrollable: true,
-        controller: _controller,
-        labelColor: AdminSectionScope.contains(context)
-            ? Theme.of(context).colorScheme.primary
-            : Colors.white,
-        unselectedLabelColor: AdminSectionScope.contains(context)
-            ? Theme.of(context).colorScheme.onSurfaceVariant
-            : Colors.white70,
-        tabs: const [
-          Tab(icon: Icon(Icons.local_florist), text: 'Bouquets'),
-          Tab(icon: Icon(Icons.grass), text: 'Flowers'),
-          Tab(icon: Icon(Icons.redeem), text: 'Add-ons'),
-          Tab(icon: Icon(Icons.mail_outline), text: 'Cards'),
-        ],
-      ),
-    ),
-    body: Column(
-      children: [
-        if (AdminSectionScope.contains(context))
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
-            child: AdminHeading(
-              title: 'Inventory',
-              subtitle: 'Manage bouquets, flowers, add-ons and card designs.',
-            ),
-          ),
-        Expanded(
-          child: TabBarView(
-            controller: _controller,
-            children: [
-              _visited.contains(0)
-                  ? const FloristBouquetsTab()
-                  : const SizedBox.shrink(),
-              _visited.contains(1)
-                  ? const FloristInventoryScreen(showAppBar: false)
-                  : const SizedBox.shrink(),
-              _visited.contains(2)
-                  ? const CommerceCatalogueScreen(kind: 'addons')
-                  : const SizedBox.shrink(),
-              _visited.contains(3)
-                  ? const CommerceCatalogueScreen(kind: 'card_designs')
-                  : const SizedBox.shrink(),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) {
+    final embedded = AdminSectionScope.contains(context);
+    final tabs = TabBar(
+      isScrollable: true,
+      tabAlignment: embedded ? TabAlignment.start : null,
+      controller: _controller,
+      labelColor: embedded ? null : Colors.white,
+      unselectedLabelColor: embedded ? null : Colors.white70,
+      tabs: const [
+        Tab(icon: Icon(Icons.local_florist), text: 'Bouquets'),
+        Tab(icon: Icon(Icons.grass), text: 'Flowers'),
+        Tab(icon: Icon(Icons.redeem), text: 'Add-ons'),
+        Tab(icon: Icon(Icons.mail_outline), text: 'Cards'),
       ],
-    ),
-  );
+    );
+    final inventory = TabBarView(
+      controller: _controller,
+      children: [
+        _visited.contains(0)
+            ? const FloristBouquetsTab()
+            : const SizedBox.shrink(),
+        _visited.contains(1)
+            ? FloristInventoryScreen(
+                showAppBar: false,
+                flowerId: widget.initialFlowerId,
+              )
+            : const SizedBox.shrink(),
+        _visited.contains(2)
+            ? const CommerceCatalogueScreen(kind: 'addons')
+            : const SizedBox.shrink(),
+        _visited.contains(3)
+            ? const CommerceCatalogueScreen(kind: 'card_designs')
+            : const SizedBox.shrink(),
+      ],
+    );
+    return Scaffold(
+      appBar: embedded
+          ? null
+          : AppBar(
+              leading: const PageBackButton(),
+              centerTitle: false,
+              title: const Text('Products'),
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              bottom: tabs,
+            ),
+      body: embedded
+          ? AdminPage(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const AdminHeading(title: 'Inventory'),
+                  const SizedBox(height: 8),
+                  tabs,
+                  Expanded(child: inventory),
+                ],
+              ),
+            )
+          : inventory,
+    );
+  }
 }

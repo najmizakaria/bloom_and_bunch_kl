@@ -5,8 +5,10 @@ import '../../../core/services/commerce_service.dart';
 import '../../../core/services/order_service.dart';
 import '../../../core/services/product_image.dart';
 import '../../../core/widgets/firestore_page.dart';
+import '../../../core/widgets/app_form_dialog.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../admin/admin_layout.dart';
 import '../../admin/admin_theme.dart';
 
 class CommerceCatalogueScreen extends StatefulWidget {
@@ -80,215 +82,209 @@ class _CommerceCatalogueScreenState extends State<CommerceCatalogueScreen> {
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, setDialog) => PopScope(
           canPop: !busy && !picking,
-          child: AlertDialog(
+          child: AppFormDialog(
             title: Text(
-              '${id == null ? 'Add' : 'Edit'} ${widget.kind == 'addons' ? 'Add-on' : 'Card Design'}',
+              '${id == null ? 'Add' : 'Edit'} ${widget.kind == 'addons' ? 'add-on' : 'card design'}',
             ),
-            content: SizedBox(
-              width: 420,
-              child: SingleChildScrollView(
-                child: AbsorbPointer(
-                  absorbing: busy || picking,
-                  child: Form(
-                    key: form,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: image,
-                          builder: (context, value, child) => Column(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  height: 150,
-                                  child: selectedImage != null
-                                      ? Image.memory(
-                                          selectedImage!.bytes,
-                                          fit: BoxFit.contain,
-                                        )
-                                      : _CataloguePhoto(
-                                          url: value.text.trim(),
-                                          isCard: widget.kind == 'card_designs',
-                                        ),
-                                ),
+            content: SingleChildScrollView(
+              child: AbsorbPointer(
+                absorbing: busy || picking,
+                child: Form(
+                  key: form,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: image,
+                        builder: (context, value, child) => Column(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 150,
+                                child: selectedImage != null
+                                    ? Image.memory(
+                                        selectedImage!.bytes,
+                                        fit: BoxFit.contain,
+                                      )
+                                    : _CataloguePhoto(
+                                        url: value.text.trim(),
+                                        isCard: widget.kind == 'card_designs',
+                                      ),
                               ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 8,
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: () async {
-                                      setDialog(() {
-                                        picking = true;
-                                        error = null;
-                                      });
-                                      try {
-                                        final file = await ImagePicker()
-                                            .pickImage(
-                                              source: ImageSource.gallery,
-                                            );
-                                        if (file == null) return;
-                                        final photo = await ProductImage.read(
-                                          file,
-                                        );
-                                        if (!dialog.mounted) return;
-                                        setDialog(() {
-                                          selectedImage = photo;
-                                          uploadedImageUrl = null;
-                                        });
-                                      } catch (e) {
-                                        if (dialog.mounted) {
-                                          setDialog(
-                                            () => error = e is StateError
-                                                ? e.message.toString()
-                                                : 'Could not open this image. Please try again.',
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    setDialog(() {
+                                      picking = true;
+                                      error = null;
+                                    });
+                                    try {
+                                      final file = await ImagePicker()
+                                          .pickImage(
+                                            source: ImageSource.gallery,
                                           );
-                                        }
-                                      } finally {
-                                        if (dialog.mounted) {
-                                          setDialog(() => picking = false);
-                                        }
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      Icons.add_photo_alternate_outlined,
-                                    ),
-                                    label: Text(
-                                      picking
-                                          ? 'Opening photos…'
-                                          : selectedImage != null ||
-                                                value.text.trim().isNotEmpty
-                                          ? 'Replace image'
-                                          : 'Choose image',
-                                    ),
-                                  ),
-                                  if (selectedImage != null ||
-                                      value.text.trim().isNotEmpty)
-                                    TextButton.icon(
-                                      onPressed: () => setDialog(() {
-                                        selectedImage = null;
+                                      if (file == null) return;
+                                      final photo = await ProductImage.read(
+                                        file,
+                                      );
+                                      if (!dialog.mounted) return;
+                                      setDialog(() {
+                                        selectedImage = photo;
                                         uploadedImageUrl = null;
-                                        image.clear();
-                                      }),
-                                      icon: const Icon(Icons.delete_outline),
-                                      label: const Text('Remove image'),
-                                    ),
-                                ],
-                              ),
-
-                              if (selectedImage != null)
-                                const Text(
-                                  'New image will upload when you save.',
+                                      });
+                                    } catch (e) {
+                                      if (dialog.mounted) {
+                                        setDialog(
+                                          () => error = e is StateError
+                                              ? e.message.toString()
+                                              : 'Could not open this image. Please try again.',
+                                        );
+                                      }
+                                    } finally {
+                                      if (dialog.mounted) {
+                                        setDialog(() => picking = false);
+                                      }
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.add_photo_alternate_outlined,
+                                  ),
+                                  label: Text(
+                                    picking
+                                        ? 'Opening photos…'
+                                        : selectedImage != null ||
+                                              value.text.trim().isNotEmpty
+                                        ? 'Change image'
+                                        : 'Add image',
+                                  ),
                                 ),
-                              const SizedBox(height: 16),
-                            ],
-                          ),
+                                if (selectedImage != null ||
+                                    value.text.trim().isNotEmpty)
+                                  TextButton.icon(
+                                    onPressed: () => setDialog(() {
+                                      selectedImage = null;
+                                      uploadedImageUrl = null;
+                                      image.clear();
+                                    }),
+                                    icon: const Icon(Icons.delete_outline),
+                                    label: const Text('Remove image'),
+                                  ),
+                              ],
+                            ),
+
+                            if (selectedImage != null)
+                              const Text(
+                                'New image will upload when you save.',
+                              ),
+                            const SizedBox(height: 16),
+                          ],
                         ),
-                        TextFormField(
-                          controller: name,
-                          maxLength: 160,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: InputDecoration(
-                            labelText: widget.kind == 'addons'
-                                ? 'Add-on name'
-                                : 'Card design name',
-                            border: const OutlineInputBorder(),
+                      ),
+                      TextFormField(
+                        controller: name,
+                        maxLength: 160,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: widget.kind == 'addons'
+                              ? 'Add-on name'
+                              : 'Card design name',
+                          border: const OutlineInputBorder(),
+                        ),
+                        validator: (v) =>
+                            (v ?? '').trim().isEmpty ? 'Enter a name.' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: price,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Price',
+                          prefixText: 'RM ',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          final n = double.tryParse(v ?? '');
+                          return n == null || !n.isFinite || n < 0 || n > 100000
+                              ? 'Enter a valid price.'
+                              : null;
+                        },
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('Use an image link instead'),
+                        children: [
+                          TextFormField(
+                            controller: image,
+                            enabled: selectedImage == null,
+                            maxLength: 2048,
+                            decoration: const InputDecoration(
+                              labelText: 'Image URL (HTTPS, optional)',
+                              border: OutlineInputBorder(),
+                            ),
+                            validator: (v) =>
+                                (v ?? '').isNotEmpty &&
+                                    !(v ?? '').startsWith('https://')
+                                ? 'Use an HTTPS URL.'
+                                : null,
                           ),
-                          validator: (v) =>
-                              (v ?? '').trim().isEmpty ? 'Enter a name.' : null,
+                        ],
+                      ),
+                      if (widget.kind == 'addons') ...[
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: category,
+                          maxLength: 60,
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                            hintText: 'Example: Plush, Chocolates, Toppers',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (v) => (v ?? '').trim().isEmpty
+                              ? 'Enter a category.'
+                              : null,
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
-                          controller: price,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
+                          controller: stock,
+                          keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
-                            labelText: 'Price',
-                            prefixText: 'RM ',
+                            labelText: 'Available stock',
                             border: OutlineInputBorder(),
                           ),
                           validator: (v) {
-                            final n = double.tryParse(v ?? '');
-                            return n == null ||
-                                    !n.isFinite ||
-                                    n < 0 ||
-                                    n > 100000
-                                ? 'Enter a valid price.'
+                            final n = int.tryParse(v ?? '');
+                            return n == null || n < 0 || n > 999999
+                                ? 'Enter a whole number from 0 to 999999.'
                                 : null;
                           },
                         ),
-                        ExpansionTile(
-                          tilePadding: EdgeInsets.zero,
-                          title: const Text('Use an image link instead'),
-                          children: [
-                            TextFormField(
-                              controller: image,
-                              enabled: selectedImage == null,
-                              maxLength: 2048,
-                              decoration: const InputDecoration(
-                                labelText: 'Image URL (HTTPS, optional)',
-                                border: OutlineInputBorder(),
-                              ),
-                              validator: (v) =>
-                                  (v ?? '').isNotEmpty &&
-                                      !(v ?? '').startsWith('https://')
-                                  ? 'Use an HTTPS URL.'
-                                  : null,
-                            ),
-                          ],
-                        ),
-                        if (widget.kind == 'addons') ...[
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: category,
-                            maxLength: 60,
-                            decoration: const InputDecoration(
-                              labelText: 'Category',
-                              hintText: 'Example: Plush, Chocolates, Toppers',
-                              border: OutlineInputBorder(),
-                            ),
-                            validator: (v) => (v ?? '').trim().isEmpty
-                                ? 'Enter a category.'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: stock,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Available stock',
-                              border: OutlineInputBorder(),
-                            ),
-                            validator: (v) {
-                              final n = int.tryParse(v ?? '');
-                              return n == null || n < 0 || n > 999999
-                                  ? 'Enter a whole number from 0 to 999999.'
-                                  : null;
-                            },
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Published to customers'),
-                          value: published,
-                          onChanged: busy
-                              ? null
-                              : (v) => setDialog(() => published = v),
-                        ),
-                        if (error != null)
-                          Text(
-                            error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
                       ],
-                    ),
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Published to customers'),
+                        value: published,
+                        onChanged: busy
+                            ? null
+                            : (v) => setDialog(() => published = v),
+                      ),
+                      if (error != null)
+                        Text(
+                          error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -362,7 +358,7 @@ class _CommerceCatalogueScreenState extends State<CommerceCatalogueScreen> {
                       )
                     : Text(
                         id != null
-                            ? 'Save Changes'
+                            ? 'Save changes'
                             : widget.kind == 'addons'
                             ? 'Add Add-on'
                             : 'Add Card Design',
@@ -397,8 +393,7 @@ class _CommerceCatalogueScreenState extends State<CommerceCatalogueScreen> {
       emptyMessage: widget.kind == 'addons'
           ? 'No add-ons yet. Use Add Add-on to create one.'
           : 'No card designs yet. Use Add Card Design to create one.',
-      builder: (context, products) => ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 160),
+      builder: (context, products) => InventoryItemList(
         itemCount: products.length,
         itemBuilder: (context, index) {
           final document = products[index];

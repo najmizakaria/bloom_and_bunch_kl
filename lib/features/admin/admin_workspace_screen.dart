@@ -219,10 +219,14 @@ class _AdminWorkspaceScreenState extends State<AdminWorkspaceScreen> {
                             text: data['reason'],
                           ),
                         const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.end,
+                            children: [
+                              OutlinedButton(
                                 onPressed: busy
                                     ? null
                                     : () => _confirmReview(
@@ -232,10 +236,7 @@ class _AdminWorkspaceScreenState extends State<AdminWorkspaceScreen> {
                                       ),
                                 child: const Text('Reject'),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton(
+                              FilledButton(
                                 style: FilledButton.styleFrom(
                                   backgroundColor: AdminTheme.primaryDark,
                                 ),
@@ -257,8 +258,8 @@ class _AdminWorkspaceScreenState extends State<AdminWorkspaceScreen> {
                                       )
                                     : const Text('Approve'),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),

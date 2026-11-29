@@ -14,9 +14,32 @@ test('admin reporting uses Malaysia midnight and month boundaries',()=>{
  assert.equal(b.day.toDate().toISOString(),'2026-10-31T16:00:00.000Z');assert.equal(b.month.toMillis(),b.day.toMillis());
 });
 test('admin endpoints reject customer access and private profiles remain behind the server',{skip:!enabled},async()=>{
- for(const name of ['adminSummary','adminPeople','adminRiders','adminOrders','adminStorePolicy'])await assert.rejects(()=>api[name].run(req('adm_buyer')),e=>e.code==='permission-denied');
+ for(const name of ['adminSummary','adminPeople','adminRiders','adminOrders','adminStorePolicy','adminActivityReferences'])await assert.rejects(()=>api[name].run(req('adm_buyer')),e=>e.code==='permission-denied');
  const result=await api.adminRiders.run(req('adm_owner'));assert.ok(result.riders.some(r=>r.uid==='adm_multi'));
  const rider=result.riders.find(r=>r.uid==='adm_multi');assert.equal(rider.email,undefined);assert.equal(rider.phone,undefined);assert.equal(rider.location,null);
+});
+test('admin activity resolves saved order numbers and actor names from linked records', {skip: !enabled}, async () => {
+  const batch = db.batch();
+  batch.set(db.doc('orders/adm_activity_order'), { orderNumber: '#ORDER9876', recipientName: 'Private recipient' });
+  batch.set(db.doc('admin_alerts/adm_activity_alert'), { orderId: 'adm_activity_order' });
+  batch.set(db.doc('admin_audit/adm_activity_event'), { action: 'order_updated', target: 'adm_activity_order', actorId: 'adm_buyer' });
+  batch.set(db.doc('admin_audit/adm_activity_missing'), { action: 'order_updated', target: 'missing_order', actorId: 'missing_user' });
+  batch.set(db.doc('admin_audit/adm_activity_staff'), { action: 'staff_created', target: 'adm_activity_order', actorId: 'system' });
+  await batch.commit();
+
+  const alerts = await api.adminActivityReferences.run(req('adm_owner', { feed: 'alerts', ids: ['adm_activity_alert'] }));
+  assert.deepEqual(alerts, { adm_activity_alert: { orderNumber: '#ORDER9876', actorName: null } });
+  const history = await api.adminActivityReferences.run(req('adm_owner', {
+    feed: 'history',
+    ids: ['adm_activity_event', 'adm_activity_missing', 'adm_activity_staff', 'adm_activity_alert'],
+  }));
+  assert.deepEqual(history, {
+    adm_activity_event: { orderNumber: '#ORDER9876', actorName: 'adm_buyer' },
+    adm_activity_missing: { orderNumber: null, actorName: null },
+    adm_activity_staff: { orderNumber: null, actorName: null },
+  });
+  await assert.rejects(() => api.adminActivityReferences.run(req('adm_owner', { feed: 'users', ids: ['adm_buyer'] })),
+    (error) => error.code === 'invalid-argument');
 });
 test('staff creation is idempotent, preserves admin session and never grants administrator access',{skip:!enabled},async()=>{
  const p={requestId:'admin_new_staff',name:'New Staff',email:'admin-new-staff@example.test',phone:'+60123456789',password:'temporary-12345',role:'florist'};

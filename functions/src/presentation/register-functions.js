@@ -44,6 +44,7 @@ function registerFunctions({ callable, options, paymentEnabled, paymentSecret, s
 
   for (const [name, handler] of Object.entries({
     adminSummary: 'summary',
+    adminActivityReferences: 'activityReferences',
     adminInventoryAlerts: 'inventoryAlerts',
     adminOrders: 'orders',
     adminPeople: 'people',

@@ -1,5 +1,7 @@
+import '../../admin/admin_layout.dart';
 import '../../admin/admin_theme.dart';
 import '../../../core/widgets/firestore_page.dart';
+import '../../../core/widgets/app_form_dialog.dart';
 import 'package:bloom_and_bunch_kl/core/theme/app_colors.dart';
 import 'package:bloom_and_bunch_kl/core/theme/app_typography.dart';
 import '../../../core/services/product_image.dart';
@@ -175,7 +177,7 @@ class _FloristBouquetsTabState extends State<FloristBouquetsTab> {
     final confirmed = await _confirm(
       title: 'Delete bouquet permanently?',
       message: '${bouquet.name} cannot be recovered after deletion.',
-      confirmLabel: 'Delete',
+      confirmLabel: 'Delete permanently',
       destructive: true,
     );
     if (!confirmed) return;
@@ -210,7 +212,7 @@ class _FloristBouquetsTabState extends State<FloristBouquetsTab> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: destructive
-                  ? AdminTheme.sharedColor(context, AppColors.primaryDark)
+                  ? AppColors.statusLowStock
                   : AdminTheme.sharedColor(context, AppColors.primary),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -429,240 +431,239 @@ class _FloristBouquetsTabState extends State<FloristBouquetsTab> {
             }
           }
 
-          return AlertDialog(
-            title: Text(editing ? 'Edit Bouquet' : 'Add Bouquet'),
-            content: SizedBox(
-              width: 480,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GestureDetector(
-                      onTap: saving ? null : pickImage,
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 150,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: _FormImage(
-                            selectedImage: selectedImage,
-                            imageUrl: imageUrl,
+          return AppFormDialog(
+            title: Text(editing ? 'Edit bouquet' : 'Add bouquet'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 150,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: _FormImage(
+                        selectedImage: selectedImage,
+                        imageUrl: imageUrl,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: saving ? null : pickImage,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(
+                      selectedImage == null && imageUrl.isEmpty
+                          ? 'Add image'
+                          : 'Change image',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nameController,
+                    enabled: !saving,
+                    decoration: const InputDecoration(
+                      labelText: 'Bouquet name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descriptionController,
+                    enabled: !saving,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Description',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedCategory,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: categories
+                        .map(
+                          (category) => DropdownMenuItem(
+                            value: category,
+                            child: Text(category),
                           ),
+                        )
+                        .toList(),
+                    onChanged: saving
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setDialogState(() => selectedCategory = value);
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: priceController,
+                    enabled: !saving,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Selling price',
+                      prefixText: 'RM ',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Published to customers'),
+
+                    value: isPublished,
+                    activeThumbColor: AdminTheme.sharedColor(
+                      context,
+                      AppColors.primary,
+                    ),
+                    onChanged: saving
+                        ? null
+                        : (value) => setDialogState(() => isPublished = value),
+                  ),
+                  const Divider(height: 28),
+
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Ready to Send'),
+
+                    value: availableForReadyNow,
+                    activeThumbColor: AdminTheme.sharedColor(
+                      context,
+                      AppColors.primary,
+                    ),
+                    onChanged: saving
+                        ? null
+                        : (value) => setDialogState(
+                            () => availableForReadyNow = value,
+                          ),
+                  ),
+                  TextField(
+                    controller: readyStockController,
+                    enabled: !saving && availableForReadyNow,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Assembled bouquet stock',
+                      helperText: 'This count is shown only to the florist.',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const Divider(height: 32),
+
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Pre-Order'),
+
+                    value: availableForPreOrder,
+                    activeThumbColor: AdminTheme.sharedColor(
+                      context,
+                      AppColors.primaryDark,
+                    ),
+                    onChanged: saving
+                        ? null
+                        : (value) => setDialogState(
+                            () => availableForPreOrder = value,
+                          ),
+                  ),
+                  if (availableForPreOrder) ...[
+                    DropdownButtonFormField<int>(
+                      initialValue: leadTimeBusinessDays,
+                      decoration: const InputDecoration(
+                        labelText: 'Preparation time',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: 2,
+                          child: Text('2 preparation days'),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: nameController,
-                      enabled: !saving,
-                      decoration: const InputDecoration(
-                        labelText: 'Bouquet name',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: descriptionController,
-                      enabled: !saving,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Description',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedCategory,
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: categories
-                          .map(
-                            (category) => DropdownMenuItem(
-                              value: category,
-                              child: Text(category),
-                            ),
-                          )
-                          .toList(),
+                        DropdownMenuItem(
+                          value: 3,
+                          child: Text('3 preparation days'),
+                        ),
+                      ],
                       onChanged: saving
                           ? null
                           : (value) {
                               if (value != null) {
-                                setDialogState(() => selectedCategory = value);
+                                setDialogState(
+                                  () => leadTimeBusinessDays = value,
+                                );
                               }
                             },
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: priceController,
-                      enabled: !saving,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Selling price',
-                        prefixText: 'RM ',
-                        border: OutlineInputBorder(),
-                      ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Recipe for one bouquet',
+                      style: AppTypography.label(),
                     ),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Published'),
-
-                      value: isPublished,
-                      activeThumbColor: AdminTheme.sharedColor(
-                        context,
-                        AppColors.primary,
-                      ),
-                      onChanged: saving
-                          ? null
-                          : (value) =>
-                                setDialogState(() => isPublished = value),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Customers will not see stock or shortages.',
+                      style: AppTypography.caption(color: Colors.grey),
                     ),
-                    const Divider(height: 28),
-
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Ready to Send'),
-
-                      value: availableForReadyNow,
-                      activeThumbColor: AdminTheme.sharedColor(
-                        context,
-                        AppColors.primary,
-                      ),
-                      onChanged: saving
-                          ? null
-                          : (value) => setDialogState(
-                              () => availableForReadyNow = value,
+                    const SizedBox(height: 8),
+                    if (flowers.isEmpty)
+                      const Text('Add flowers to inventory first.')
+                    else
+                      ...flowers.map((flower) {
+                        final count = recipeStems[flower.flowerId] ?? 0;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 7),
+                          child: ListTile(
+                            dense: true,
+                            title: Text(flower.name),
+                            subtitle: Text('On hand: ${flower.stockQuantity}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  onPressed: count > 0 && !saving
+                                      ? () => setDialogState(() {
+                                          recipeStems[flower.flowerId] =
+                                              count - 1;
+                                        })
+                                      : null,
+                                  icon: const Icon(Icons.remove_circle_outline),
+                                ),
+                                SizedBox(
+                                  width: 28,
+                                  child: Text(
+                                    '$count',
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.label(),
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed:
+                                      saving ||
+                                          count >= 100 ||
+                                          recipeStems.values.fold(
+                                                0,
+                                                (a, b) => a + b,
+                                              ) >=
+                                              150
+                                      ? null
+                                      : () => setDialogState(() {
+                                          recipeStems[flower.flowerId] =
+                                              count + 1;
+                                        }),
+                                  icon: const Icon(Icons.add_circle_outline),
+                                ),
+                              ],
                             ),
-                    ),
-                    TextField(
-                      controller: readyStockController,
-                      enabled: !saving && availableForReadyNow,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Assembled bouquet stock',
-                        helperText: 'This count is shown only to the florist.',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const Divider(height: 32),
-
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Pre-Order'),
-
-                      value: availableForPreOrder,
-                      activeThumbColor: AdminTheme.sharedColor(
-                        context,
-                        AppColors.primaryDark,
-                      ),
-                      onChanged: saving
-                          ? null
-                          : (value) => setDialogState(
-                              () => availableForPreOrder = value,
-                            ),
-                    ),
-                    if (availableForPreOrder) ...[
-                      DropdownButtonFormField<int>(
-                        initialValue: leadTimeBusinessDays,
-                        decoration: const InputDecoration(
-                          labelText: 'Preparation time',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: [
-                          DropdownMenuItem(
-                            value: 2,
-                            child: Text('2 preparation days'),
                           ),
-                          DropdownMenuItem(
-                            value: 3,
-                            child: Text('3 preparation days'),
-                          ),
-                        ],
-                        onChanged: saving
-                            ? null
-                            : (value) {
-                                if (value != null) {
-                                  setDialogState(
-                                    () => leadTimeBusinessDays = value,
-                                  );
-                                }
-                              },
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Recipe for one bouquet',
-                        style: AppTypography.label(),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Customers will not see stock or shortages.',
-                        style: AppTypography.caption(color: Colors.grey),
-                      ),
-                      const SizedBox(height: 8),
-                      if (flowers.isEmpty)
-                        const Text('Add flowers to inventory first.')
-                      else
-                        ...flowers.map((flower) {
-                          final count = recipeStems[flower.flowerId] ?? 0;
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 7),
-                            child: ListTile(
-                              dense: true,
-                              title: Text(flower.name),
-                              subtitle: Text(
-                                'On hand: ${flower.stockQuantity}',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    onPressed: count > 0 && !saving
-                                        ? () => setDialogState(() {
-                                            recipeStems[flower.flowerId] =
-                                                count - 1;
-                                          })
-                                        : null,
-                                    icon: const Icon(
-                                      Icons.remove_circle_outline,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 28,
-                                    child: Text(
-                                      '$count',
-                                      textAlign: TextAlign.center,
-                                      style: AppTypography.label(),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    onPressed:
-                                        saving ||
-                                            count >= 100 ||
-                                            recipeStems.values.fold(
-                                                  0,
-                                                  (a, b) => a + b,
-                                                ) >=
-                                                150
-                                        ? null
-                                        : () => setDialogState(() {
-                                            recipeStems[flower.flowerId] =
-                                                count + 1;
-                                          }),
-                                    icon: const Icon(Icons.add_circle_outline),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                    ],
+                        );
+                      }),
                   ],
-                ),
+                ],
               ),
             ),
             actions: [
@@ -687,7 +688,7 @@ class _FloristBouquetsTabState extends State<FloristBouquetsTab> {
                           color: Colors.white,
                         ),
                       )
-                    : Text(editing ? 'Save Changes' : 'Add Bouquet'),
+                    : Text(editing ? 'Save changes' : 'Add bouquet'),
               ),
             ],
           );
@@ -763,34 +764,32 @@ class _FloristBouquetsTabState extends State<FloristBouquetsTab> {
                       a.name.toLowerCase().compareTo(b.name.toLowerCase()),
                 );
 
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 160),
-            itemCount: bouquets.isEmpty ? 2 : bouquets.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _showArchived
-                              ? 'Archived Bouquets'
-                              : '${bouquets.length} Bouquets',
-                          style: AppTypography.label(),
-                        ),
-                      ),
-                      FilterChip(
-                        selected: _showArchived,
-                        label: const Text('Archived'),
-                        avatar: const Icon(Icons.archive_outlined, size: 18),
-                        onSelected: (value) =>
-                            setState(() => _showArchived = value),
-                      ),
-                    ],
+          return InventoryItemList(
+            topPadding: 10,
+            itemCount: bouquets.isEmpty ? 1 : bouquets.length,
+            header: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _showArchived
+                          ? 'Archived Bouquets'
+                          : '${bouquets.length} Bouquets',
+                      style: AppTypography.label(),
+                    ),
                   ),
-                );
-              }
+                  FilterChip(
+                    selected: _showArchived,
+                    label: const Text('Archived'),
+                    avatar: const Icon(Icons.archive_outlined, size: 18),
+                    onSelected: (value) =>
+                        setState(() => _showArchived = value),
+                  ),
+                ],
+              ),
+            ),
+            itemBuilder: (context, index) {
               if (bouquets.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
@@ -802,7 +801,7 @@ class _FloristBouquetsTabState extends State<FloristBouquetsTab> {
                   ),
                 );
               }
-              final bouquet = bouquets[index - 1];
+              final bouquet = bouquets[index];
               return _BouquetCard(
                 bouquet: bouquet,
                 archived: _showArchived,
@@ -896,47 +895,33 @@ class _BouquetCard extends StatelessWidget {
                               if (value == 'restore') onRestore();
                               if (value == 'delete') onDelete();
                             },
-                            itemBuilder: (_) => archived
-                                ? [
-                                    PopupMenuItem(
-                                      value: 'restore',
-                                      child: Text('Restore'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text(
-                                        'Delete permanently',
-                                        style: TextStyle(
-                                          color: AdminTheme.sharedColor(
-                                            context,
-                                            AppColors.primaryDark,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ]
-                                : [
-                                    PopupMenuItem(
-                                      value: 'edit',
-                                      child: Text('Edit'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'archive',
-                                      child: Text('Archive'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text(
-                                        'Delete permanently',
-                                        style: TextStyle(
-                                          color: AdminTheme.sharedColor(
-                                            context,
-                                            AppColors.primaryDark,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                            itemBuilder: (_) => [
+                              if (archived)
+                                const PopupMenuItem(
+                                  value: 'restore',
+                                  child: Text('Restore'),
+                                )
+                              else ...[
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'archive',
+                                  child: Text('Archive'),
+                                ),
+                              ],
+                              const PopupMenuDivider(),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  'Delete permanently',
+                                  style: TextStyle(
+                                    color: AppColors.statusLowStock,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -956,8 +941,8 @@ class _BouquetCard extends StatelessWidget {
                         children: [
                           _ModeChip(
                             label: bouquet.availableForReadyNow
-                                ? 'Ready Now: ${bouquet.readyStock}'
-                                : 'Ready Now: Off',
+                                ? 'Ready to Send: ${bouquet.readyStock}'
+                                : 'Ready to Send: Off',
                             enabled: bouquet.availableForReadyNow,
                             color: AdminTheme.sharedColor(
                               context,
@@ -1014,7 +999,7 @@ class _BouquetCard extends StatelessWidget {
                     icon: const Icon(Icons.add_circle_outline),
                   ),
 
-                  const Text('Ready Now', style: AppTypography.caption()),
+                  const Text('Ready to Send', style: AppTypography.caption()),
                   Switch.adaptive(
                     value:
                         bouquet.availableForReadyNow && bouquet.readyStock > 0,
@@ -1029,7 +1014,7 @@ class _BouquetCard extends StatelessWidget {
             ),
             SwitchListTile(
               dense: true,
-              title: const Text('Published'),
+              title: const Text('Published to customers'),
               value: bouquet.isPublished,
               activeThumbColor: AdminTheme.sharedColor(
                 context,

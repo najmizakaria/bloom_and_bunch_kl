@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/fulfillment_constants.dart';
+import '../../core/constants/payment_modes.dart';
 import '../../core/services/admin_service.dart';
 import '../../core/utils/malaysia_time.dart';
+import 'admin_dashboard_orders.dart';
 import 'admin_widgets.dart';
 import 'admin_order_detail_screen.dart';
 import 'admin_layout.dart';
@@ -35,6 +37,13 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   String _fulfillment = '', _searchValue = '';
   final _search = TextEditingController();
   late DateTimeRange? _dates = widget.initialDates;
+  bool _showFilters = false;
+  bool get _hasFilters =>
+      _status.isNotEmpty ||
+      _payment.isNotEmpty ||
+      _mode.isNotEmpty ||
+      _fulfillment.isNotEmpty ||
+      _dates != null;
   int _revision = 0;
   void _change(VoidCallback action) => setState(() {
     action();
@@ -46,13 +55,22 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
     super.dispose();
   }
 
+  String _label(String value) => switch (value) {
+    'preparation' => 'Awaiting / in preparation',
+    'Ready for Delivery' => 'Ready to ship',
+    'ready_now' => 'Ready to Send',
+    'pre_order' => 'Pre-Order',
+    'custom' => 'Custom Bouquet',
+    _ => paymentStatusLabel(paymentMethodLabel(value)),
+  };
+
   Widget _filter(
     String label,
     String value,
     List<String> values,
     ValueChanged<String> changed,
   ) => SizedBox(
-    width: 245,
+    width: 210,
     child: DropdownButtonFormField<String>(
       key: ValueKey('$label:$value'),
       initialValue: value,
@@ -63,22 +81,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         ...values.map(
           (v) => DropdownMenuItem(
             value: v,
-            child: Text(switch (v) {
-              'preparation' => 'Awaiting / in preparation',
-              'Ready for Delivery' => 'Ready to ship',
-              'ready_now' => 'Ready to Send',
-              'pre_order' => 'Pre-Order',
-              'custom' => 'Custom Bouquet',
-              'not_required' => 'Demo / not required',
-              'needs_review' => 'Needs review',
-              'manual' => 'Manual payment',
-              'toyyibpay_sandbox' => 'ToyyibPay sandbox',
-              'stripe_sandbox' => 'Stripe sandbox',
-              'stripe_live' => 'Stripe live',
-              'sandbox' => 'All sandbox payments',
-              'demo' => 'Demo',
-              _ => v,
-            }, overflow: TextOverflow.ellipsis),
+            child: Text(_label(v), overflow: TextOverflow.ellipsis),
           ),
         ),
       ],
@@ -97,264 +100,338 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AdminSectionScope.contains(context)
-        ? null
-        : AppBar(title: const Text('Orders and payments')),
-    body: Column(
-      children: [
-        if (AdminSectionScope.contains(context))
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
-            child: AdminHeading(
-              title: 'Orders & payments',
-              subtitle:
-                  'Review orders, payment receipts and fulfilment queues.',
-            ),
-          ),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .46,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                TextField(
-                  controller: _search,
-                  decoration: InputDecoration(
-                    labelText: 'Search exact order number or ID',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      tooltip: 'Search',
-                      icon: const Icon(Icons.arrow_forward),
-                      onPressed: () =>
-                          _change(() => _searchValue = _search.text.trim()),
-                    ),
-                  ),
-                  onSubmitted: (v) => _change(() => _searchValue = v.trim()),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _filter('Order status', _status, const [
-                      'preparation',
-                      OrderStatuses.awaitingPreparation,
-                      OrderStatuses.legacyPending,
-                      OrderStatuses.processing,
-                      OrderStatuses.readyForDelivery,
-                      OrderStatuses.riderAssigned,
-                      OrderStatuses.outForDelivery,
-                      OrderStatuses.awaitingConfirmation,
-                      OrderStatuses.completed,
-                      OrderStatuses.delivered,
-                      OrderStatuses.cancelled,
-                    ], (v) => _status = v),
-                    _filter('Payment status', _payment, const [
-                      'paid',
-                      'pending',
-                      'expired',
-                      'not_required',
-                      'needs_review',
-                    ], (v) => _payment = v),
-                    _filter(
-                      'Fulfilment',
-                      _fulfillment,
-                      FulfillmentTypes.values,
-                      (v) => _fulfillment = v,
-                    ),
-                    _filter('Payment mode', _mode, const [
-                      'manual',
-                      'toyyibpay_sandbox',
-                      'stripe_sandbox',
-                      'stripe_live',
-                      'sandbox',
-                      'demo',
-                    ], (v) => _mode = v),
-                    SizedBox(
-                      width: 245,
-                      child: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        key: ValueKey(_dateField),
-                        initialValue: _dateField,
-                        decoration: const InputDecoration(
-                          labelText: 'Date filter applies to',
+  Widget build(BuildContext context) {
+    final compactFilters =
+        MediaQuery.sizeOf(context).width < 760 ||
+        MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    return Scaffold(
+      appBar: AdminSectionScope.contains(context)
+          ? null
+          : AppBar(title: const Text('Orders and payments')),
+      body: AdminPage(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (AdminSectionScope.contains(context)) ...[
+              const AdminHeading(title: 'Orders & payments'),
+              const SizedBox(height: 16),
+            ],
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .46,
+              ),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: _search,
+                        decoration: InputDecoration(
+                          labelText: 'Search exact order number or ID',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: IconButton(
+                            tooltip: 'Search',
+                            icon: const Icon(Icons.arrow_forward),
+                            onPressed: () => _change(
+                              () => _searchValue = _search.text.trim(),
+                            ),
+                          ),
                         ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'createdAt',
-                            child: Text('Order placed'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'paidAt',
-                            child: Text('Payment received'),
-                          ),
-                        ],
-                        onChanged: (v) => _change(() => _dateField = v!),
+                        onSubmitted: (v) =>
+                            _change(() => _searchValue = v.trim()),
                       ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _pickDates,
-                      icon: const Icon(Icons.date_range),
-                      label: Text(
-                        _dates == null
-                            ? 'Created date range'
-                            : '${_dates!.start.day}/${_dates!.start.month} – ${_dates!.end.day}/${_dates!.end.month}',
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _change(() {
-                        _status = '';
-                        _payment = '';
-                        _fulfillment = '';
-                        _mode = '';
-                        _dateField = 'createdAt';
-                        _dates = null;
-                        _searchValue = '';
-                        _search.clear();
-                      }),
-                      child: const Text('Clear filters'),
-                    ),
-                  ],
+                      if (compactFilters)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                setState(() => _showFilters = !_showFilters),
+                            icon: const Icon(Icons.filter_list),
+                            label: Text(
+                              _showFilters
+                                  ? 'Hide filters'
+                                  : (_hasFilters
+                                        ? 'Filters applied'
+                                        : 'Show filters'),
+                            ),
+                          ),
+                        ),
+                      if (!compactFilters || _showFilters) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _filter('Order status', _status, const [
+                              'preparation',
+                              OrderStatuses.awaitingPreparation,
+                              OrderStatuses.legacyPending,
+                              OrderStatuses.processing,
+                              OrderStatuses.readyForDelivery,
+                              OrderStatuses.riderAssigned,
+                              OrderStatuses.outForDelivery,
+                              OrderStatuses.awaitingConfirmation,
+                              OrderStatuses.completed,
+                              OrderStatuses.delivered,
+                              OrderStatuses.cancelled,
+                            ], (v) => _status = v),
+                            _filter('Payment status', _payment, const [
+                              'paid',
+                              'pending',
+                              'expired',
+                              'not_required',
+                              'needs_review',
+                            ], (v) => _payment = v),
+                            _filter(
+                              'Fulfilment',
+                              _fulfillment,
+                              FulfillmentTypes.values,
+                              (v) => _fulfillment = v,
+                            ),
+                            _filter('Payment mode', _mode, const [
+                              'manual',
+                              'toyyibpay_sandbox',
+                              'stripe_sandbox',
+                              'stripe_live',
+                              'sandbox',
+                              'demo',
+                            ], (v) => _mode = v),
+                            SizedBox(
+                              width: 210,
+                              child: DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                key: ValueKey(_dateField),
+                                initialValue: _dateField,
+                                decoration: const InputDecoration(
+                                  labelText: 'Date filter applies to',
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'createdAt',
+                                    child: Text('Order placed'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'paidAt',
+                                    child: Text('Payment received'),
+                                  ),
+                                ],
+                                onChanged: (v) =>
+                                    _change(() => _dateField = v!),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _pickDates,
+                              icon: const Icon(Icons.date_range),
+                              label: Text(
+                                _dates == null
+                                    ? (_dateField == 'paidAt'
+                                          ? 'Payment date range'
+                                          : 'Order date range')
+                                    : '${_dates!.start.day}/${_dates!.start.month} – ${_dates!.end.day}/${_dates!.end.month}',
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => _change(() {
+                                _status = '';
+                                _payment = '';
+                                _fulfillment = '';
+                                _mode = '';
+                                _dateField = 'createdAt';
+                                _dates = null;
+                                _searchValue = '';
+                                _search.clear();
+                              }),
+                              child: const Text('Clear filters'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-        Expanded(
-          child: AdminLoad(
-            key: ValueKey(_revision),
-            recordsKey: 'orders',
-            loadPage: (cursor) =>
-                (widget.ordersLoader ??
-                ((data) => AdminService().call('adminOrders', data)))({
-                  'dateField': _dateField,
-                  if (_mode.isNotEmpty) 'mode': _mode,
-                  if (_status.isNotEmpty) 'status': _status,
-                  if (_payment.isNotEmpty) 'payment': _payment,
-                  if (_fulfillment.isNotEmpty) 'fulfillment': _fulfillment,
-                  if (_searchValue.isNotEmpty) 'search': _searchValue,
-                  'after': ?cursor,
-                  if (_dates != null)
-                    'from': malaysiaDateBoundary(
-                      _dates!.start,
-                    ).millisecondsSinceEpoch,
-                  if (_dates != null)
-                    'to': malaysiaDateBoundary(
-                      DateTime.utc(
-                        _dates!.end.year,
-                        _dates!.end.month,
-                        _dates!.end.day + 1,
-                      ),
-                    ).millisecondsSinceEpoch,
-                }),
-            builder: (data, refresh) {
-              final rows = (data['orders'] as List? ?? [])
-                  .map((v) => Map<String, dynamic>.from(v as Map))
-                  .toList();
-              void details(String id) =>
-                  openAdminPage(context, AdminOrderDetailScreen(orderId: id));
-              return Column(
-                children: [
-                  Expanded(
-                    child: rows.isEmpty
-                        ? const Center(
-                            child: Text('No orders match these filters.'),
-                          )
-                        : LayoutBuilder(
-                            builder: (context, c) {
-                              String price(Map<String, dynamic> r) =>
-                                  'RM ${((r['totalAmount'] as num?) ?? 0).toStringAsFixed(2)}';
-                              String status(Map<String, dynamic> r) =>
-                                  OrderStatuses.label(
-                                    (r['orderStatus'] ?? '').toString(),
-                                    receiptConfirmed:
-                                        r['customerAcceptedAt'] != null,
+            const SizedBox(height: 16),
+            Expanded(
+              child: AdminLoad(
+                key: ValueKey(_revision),
+                recordsKey: 'orders',
+                loadPage: (cursor) =>
+                    (widget.ordersLoader ??
+                    ((data) => AdminService().call('adminOrders', data)))({
+                      'dateField': _dateField,
+                      if (_mode.isNotEmpty) 'mode': _mode,
+                      if (_status.isNotEmpty) 'status': _status,
+                      if (_payment.isNotEmpty) 'payment': _payment,
+                      if (_fulfillment.isNotEmpty) 'fulfillment': _fulfillment,
+                      if (_searchValue.isNotEmpty) 'search': _searchValue,
+                      'after': ?cursor,
+                      if (_dates != null)
+                        'from': malaysiaDateBoundary(
+                          _dates!.start,
+                        ).millisecondsSinceEpoch,
+                      if (_dates != null)
+                        'to': malaysiaDateBoundary(
+                          DateTime.utc(
+                            _dates!.end.year,
+                            _dates!.end.month,
+                            _dates!.end.day + 1,
+                          ),
+                        ).millisecondsSinceEpoch,
+                    }),
+                builder: (data, refresh) {
+                  final rows = (data['orders'] as List? ?? [])
+                      .map((v) => Map<String, dynamic>.from(v as Map))
+                      .toList();
+                  void details(String id) => openAdminPage(
+                    context,
+                    AdminOrderDetailScreen(orderId: id),
+                  );
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: rows.isEmpty
+                            ? const Align(
+                                alignment: Alignment.topCenter,
+                                child: AdminEmpty(
+                                  'No orders match these filters.',
+                                ),
+                              )
+                            : LayoutBuilder(
+                                builder: (context, c) {
+                                  String price(Map<String, dynamic> r) =>
+                                      'RM ${((r['totalAmount'] as num?) ?? 0).toStringAsFixed(2)}';
+                                  String status(Map<String, dynamic> r) =>
+                                      OrderStatuses.label(
+                                        (r['orderStatus'] ?? '').toString(),
+                                        receiptConfirmed:
+                                            r['customerAcceptedAt'] != null,
+                                      );
+                                  String paymentStatus(
+                                    Map<String, dynamic> r,
+                                  ) => _label(
+                                    (r['paymentStatus'] ?? 'Unknown')
+                                        .toString(),
                                   );
-                              if (c.maxWidth >= 900) {
-                                return SingleChildScrollView(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: DataTable(
-                                      columns: const [
-                                        DataColumn(label: Text('Order ID')),
-                                        DataColumn(label: Text('Recipient')),
-                                        DataColumn(label: Text('Fulfilment')),
-                                        DataColumn(label: Text('Status')),
-                                        DataColumn(label: Text('Payment')),
-                                        DataColumn(label: Text('Amount')),
-                                      ],
-                                      rows: rows
-                                          .map(
-                                            (r) => DataRow(
-                                              onSelectChanged: (_) =>
-                                                  details(r['id']),
-                                              cells: [
-                                                DataCell(
-                                                  Text(
-                                                    r['orderNumber'] ?? r['id'],
-                                                  ),
-                                                ),
-                                                DataCell(
-                                                  Text(
-                                                    r['recipientName'] ?? '',
-                                                  ),
-                                                ),
-                                                DataCell(
-                                                  Text(
-                                                    FulfillmentTypes.customerLabel(
-                                                      r['fulfillmentType'] ??
-                                                          '',
+                                  String paymentMode(Map<String, dynamic> r) =>
+                                      _label(
+                                        (r['orderMode'] ?? 'Legacy').toString(),
+                                      );
+                                  if (adminUsesTable(context, c.maxWidth)) {
+                                    return SingleChildScrollView(
+                                      child: AdminTable(
+                                        showCheckboxColumn: false,
+                                        columns: const [
+                                          DataColumn(label: Text('Order ID')),
+                                          DataColumn(label: Text('Recipient')),
+                                          DataColumn(label: Text('Fulfilment')),
+                                          DataColumn(label: Text('Status')),
+                                          DataColumn(label: Text('Payment')),
+                                          DataColumn(
+                                            label: Text('Amount'),
+                                            numeric: true,
+                                          ),
+                                          DataColumn(label: Text('Action')),
+                                        ],
+                                        rows: rows
+                                            .map(
+                                              (r) => DataRow(
+                                                onSelectChanged: (_) =>
+                                                    details(r['id']),
+                                                cells: [
+                                                  DataCell(
+                                                    Text(
+                                                      r['orderNumber'] ??
+                                                          r['id'],
                                                     ),
                                                   ),
-                                                ),
-                                                DataCell(Text(status(r))),
-                                                DataCell(
-                                                  Text(
-                                                    '${r['paymentStatus'] ?? 'Unknown'}\n${r['orderMode'] ?? 'Legacy'}',
+                                                  DataCell(
+                                                    Text(
+                                                      r['recipientName'] ?? '',
+                                                    ),
                                                   ),
-                                                ),
-                                                DataCell(Text(price(r))),
-                                              ],
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ),
-                                );
-                              }
-                              return ListView.builder(
-                                padding: const EdgeInsets.all(12),
-                                itemCount: rows.length,
-                                itemBuilder: (context, i) {
-                                  final r = rows[i];
-                                  return Card(
-                                    child: ListTile(
-                                      isThreeLine: true,
-                                      title: Text(
-                                        '${r['recipientName'] ?? 'Order'} · ${price(r)}',
+                                                  DataCell(
+                                                    Text(
+                                                      FulfillmentTypes.customerLabel(
+                                                        r['fulfillmentType'] ??
+                                                            '',
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DataCell(
+                                                    ConstrainedBox(
+                                                      constraints:
+                                                          const BoxConstraints(
+                                                            maxWidth: 220,
+                                                          ),
+                                                      child: AdminBadge(
+                                                        status(r),
+                                                        color:
+                                                            DashboardOrderStatus.fromOrder(
+                                                              r,
+                                                            ).color,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  DataCell(
+                                                    Text(
+                                                      '${paymentStatus(r)}\n${paymentMode(r)}',
+                                                    ),
+                                                  ),
+                                                  DataCell(Text(price(r))),
+                                                  DataCell(
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          details(r['id']),
+                                                      child: const Text('View'),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                            .toList(),
                                       ),
-                                      subtitle: Text(
-                                        '${r['orderNumber'] ?? r['id']}\n${status(r)}\nPayment: ${r['paymentStatus'] ?? 'Unknown'} · ${r['orderMode'] ?? 'Legacy'}',
-                                      ),
-                                      trailing: const Icon(Icons.chevron_right),
-                                      onTap: () => details(r['id']),
-                                    ),
+                                    );
+                                  }
+                                  return ListView.builder(
+                                    padding: const EdgeInsets.only(bottom: 24),
+                                    itemCount: rows.length,
+                                    itemBuilder: (context, i) {
+                                      final r = rows[i];
+                                      return Card(
+                                        margin: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
+                                        child: ListTile(
+                                          isThreeLine: true,
+                                          title: Text(
+                                            '${r['recipientName'] ?? 'Order'} · ${price(r)}',
+                                          ),
+                                          subtitle: Text(
+                                            '${r['orderNumber'] ?? r['id']}\n${status(r)}\nPayment: ${paymentStatus(r)} · ${paymentMode(r)}',
+                                          ),
+                                          trailing: const Icon(
+                                            Icons.chevron_right,
+                                          ),
+                                          onTap: () => details(r['id']),
+                                        ),
+                                      );
+                                    },
                                   );
                                 },
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              );
-            },
-          ),
+                              ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

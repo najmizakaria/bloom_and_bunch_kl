@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import '../../core/services/order_service.dart';
 import '../../core/services/app_monitoring.dart';
+import '../../core/widgets/app_form_dialog.dart';
 import 'order_contact_actions.dart';
 
 const issueReasons = {
@@ -13,6 +14,91 @@ const issueReasons = {
   'not_received': 'I have not received my order',
   'other': 'Something else',
 };
+
+Future<String?> requestIssueResolution(
+  BuildContext context, {
+  required String orderLabel,
+  required Map<dynamic, dynamic> issue,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _ResolutionDialog(orderLabel: orderLabel, issue: issue),
+);
+
+class _ResolutionDialog extends StatefulWidget {
+  const _ResolutionDialog({required this.orderLabel, required this.issue});
+
+  final String orderLabel;
+  final Map<dynamic, dynamic> issue;
+
+  @override
+  State<_ResolutionDialog> createState() => _ResolutionDialogState();
+}
+
+class _ResolutionDialogState extends State<_ResolutionDialog> {
+  final _text = TextEditingController();
+  final _form = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final comment = widget.issue['comment']?.toString().trim() ?? '';
+    return AppFormDialog(
+      title: const Text('Respond and resolve'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.orderLabel,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Text(issueReasons[widget.issue['reason']] ?? 'Order issue'),
+              if (comment.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(comment),
+              ],
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _text,
+                maxLength: 500,
+                minLines: 3,
+                maxLines: 6,
+                decoration: const InputDecoration(
+                  labelText: 'Response to customer',
+                ),
+                validator: (value) => value?.trim().isNotEmpty == true
+                    ? null
+                    : 'Describe how the issue was resolved.',
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_form.currentState!.validate()) {
+              Navigator.pop(context, _text.text.trim());
+            }
+          },
+          child: const Text('Send response and resolve'),
+        ),
+      ],
+    );
+  }
+}
 
 Future<void> reportIssue(BuildContext context, String orderId) async {
   final result = await showDialog<Map<String, String>>(

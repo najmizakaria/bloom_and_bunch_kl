@@ -1,17 +1,19 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'admin_navigation_scope.dart';
 import 'admin_theme.dart';
 
 /// Shared bounds and spacing for the admin workspace, including embedded tabs.
 class AdminPage extends StatelessWidget {
   const AdminPage({super.key, required this.child});
+  static const maxWidth = 1488.0;
   final Widget child;
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1488),
+      constraints: const BoxConstraints(maxWidth: maxWidth),
       child: Padding(
         padding: EdgeInsets.all(
           MediaQuery.sizeOf(context).width < 600 ? 16 : 24,
@@ -38,11 +40,14 @@ class AdminHeading extends StatelessWidget {
       final heading = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w500),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 6),
@@ -56,7 +61,7 @@ class AdminHeading extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: actions,
       );
-      if (box.maxWidth < 700 ||
+      if (box.maxWidth < (subtitle == null ? 340 : 700) ||
           MediaQuery.textScalerOf(context).scale(1) > 1.4) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,7 +72,9 @@ class AdminHeading extends StatelessWidget {
         );
       }
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: subtitle == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
           Expanded(child: heading),
           if (actions.isNotEmpty) ...[const SizedBox(width: 24), buttons],
@@ -99,9 +106,15 @@ class AdminBadge extends StatelessWidget {
 }
 
 class AdminTable extends StatelessWidget {
-  const AdminTable({super.key, required this.columns, required this.rows});
+  const AdminTable({
+    super.key,
+    required this.columns,
+    required this.rows,
+    this.showCheckboxColumn = true,
+  });
   final List<DataColumn> columns;
   final List<DataRow> rows;
+  final bool showCheckboxColumn;
   @override
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
@@ -112,9 +125,7 @@ class AdminTable extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: box.maxWidth),
           child: DataTable(
-            headingRowColor: const WidgetStatePropertyAll(
-              AdminTheme.background,
-            ),
+            headingRowColor: const WidgetStatePropertyAll(AdminTheme.panel),
             headingTextStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.w700,
               color: AdminTheme.muted,
@@ -128,6 +139,7 @@ class AdminTable extends StatelessWidget {
             horizontalMargin: 16,
             columnSpacing: 24,
             dividerThickness: 1,
+            showCheckboxColumn: showCheckboxColumn,
             columns: columns,
             rows: rows,
           ),
@@ -151,12 +163,63 @@ class AdminEmpty extends StatelessWidget {
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          Icon(icon, size: 32, color: AdminTheme.muted),
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: AdminTheme.panel,
+            child: Icon(icon, color: AdminTheme.primary),
+          ),
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
         ],
       ),
     ),
+  );
+}
+
+/// Keeps inventory cards readable on wide admin screens and at large text sizes.
+class InventoryItemList extends StatelessWidget {
+  const InventoryItemList({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    this.header,
+    this.topPadding = 14,
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final Widget? header;
+  final double topPadding;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final embedded = AdminSectionScope.contains(context);
+      final twoColumns = embedded && adminUsesTable(context, box.maxWidth);
+      final columns = twoColumns ? 2 : 1;
+      final headerCount = header == null ? 0 : 1;
+      return ListView.builder(
+        padding: EdgeInsets.fromLTRB(16, topPadding, 16, embedded ? 96 : 160),
+        itemCount: (itemCount + columns - 1) ~/ columns + headerCount,
+        itemBuilder: (context, index) {
+          if (index < headerCount) return header!;
+          final item = (index - headerCount) * columns;
+          if (!twoColumns) return itemBuilder(context, item);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: itemBuilder(context, item)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: item + 1 < itemCount
+                    ? itemBuilder(context, item + 1)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          );
+        },
+      );
+    },
   );
 }
 
@@ -235,37 +298,46 @@ class AdminMetricGrid extends StatelessWidget {
           ? math.min(2, maxColumns)
           : 1;
       final width = (box.maxWidth - 16 * (columns - 1)) / columns;
-      final titleStyle = Theme.of(
-        context,
-      ).textTheme.labelMedium!.copyWith(fontWeight: FontWeight.w800);
-      final valueStyle = Theme.of(
-        context,
-      ).textTheme.headlineSmall!.copyWith(fontWeight: FontWeight.w700);
+      final compact = box.maxWidth < 480 && columns == 2;
+      final inset = compact ? 14.0 : 18.0;
+      final iconSize = compact ? 32.0 : 36.0;
+      final textTheme = Theme.of(context).textTheme;
+      final titleStyle = Theme.of(context).textTheme.labelMedium!.copyWith(
+        fontWeight: FontWeight.w800,
+        color: AdminTheme.muted,
+      );
+      final valueStyle =
+          (compact ? textTheme.titleLarge! : textTheme.headlineSmall!).copyWith(
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          );
       double titleHeight = 0, valueHeight = 0;
       for (final metric in metrics) {
         final title = TextPainter(
           text: TextSpan(text: metric.title, style: titleStyle),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: math.max(1, width - 32));
+        )..layout(maxWidth: math.max(1, width - 2 * inset));
         final value = TextPainter(
           text: TextSpan(text: metric.value, style: valueStyle),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: math.max(1, width - 32));
+        )..layout(maxWidth: math.max(1, width - 2 * inset));
         titleHeight = math.max(titleHeight, title.height);
         valueHeight = math.max(valueHeight, value.height);
         title.dispose();
         value.dispose();
       }
-      final height = titleHeight + valueHeight + 76;
+      final height = titleHeight + valueHeight + 2 * inset + iconSize + 16;
       return Wrap(
         spacing: 16,
         runSpacing: 16,
         children: [
-          for (final metric in metrics)
+          for (final (index, metric) in metrics.indexed)
             SizedBox(
-              width: width,
+              width: compact && index.isEven && index == metrics.length - 1
+                  ? box.maxWidth
+                  : width,
               height: height,
               child: Card(
                 key: ValueKey('metric-${metric.title}'),
@@ -274,7 +346,7 @@ class AdminMetricGrid extends StatelessWidget {
                 child: InkWell(
                   onTap: metric.onTap,
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(inset),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -282,8 +354,8 @@ class AdminMetricGrid extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Container(
-                              width: 32,
-                              height: 32,
+                              width: iconSize,
+                              height: iconSize,
                               decoration: BoxDecoration(
                                 color: metric.color.withValues(alpha: .09),
                                 borderRadius: BorderRadius.circular(8),

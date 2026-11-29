@@ -56,15 +56,20 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
     }
   }
 
-  Future<void> _resolve(String id) async {
-    final response = await showDialog<String>(
-      context: context,
-      builder: (_) => const _ResolutionDialog(),
+  Future<void> _resolve(QueryDocumentSnapshot<Map<String, dynamic>> doc) async {
+    final data = doc.data();
+    final response = await requestIssueResolution(
+      context,
+      orderLabel: _orderLabel(doc),
+      issue: data['support'] as Map,
     );
     if (response != null && mounted) {
-      await _action(id, 'resolveOrderIssue', {'response': response});
+      await _action(doc.id, 'resolveOrderIssue', {'response': response});
     }
   }
+
+  String _orderLabel(QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+      'Order ${doc.data()['orderNumber'] ?? doc.id.substring(0, doc.id.length.clamp(0, 8))}';
 
   Future<void> _payment(String id) async {
     final confirmed = await showDialog<bool>(
@@ -92,39 +97,34 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AdminSectionScope.contains(context)
-        ? null
-        : AppBar(
-            leading: const PageBackButton(),
-            centerTitle: false,
-            title: const Text('Store support'),
-          ),
-    body: Column(
+  Widget build(BuildContext context) {
+    final embedded = AdminSectionScope.contains(context);
+    final queues = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (AdminSectionScope.contains(context))
-          const Padding(
-            padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
-            child: AdminHeading(
-              title: 'Support & feedback',
-              subtitle:
-                  'Manage customer issues, pending payments and delivery follow-ups.',
-            ),
-          ),
+        if (embedded) const AdminHeading(title: 'Support & feedback'),
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: DropdownButtonFormField<String>(
-            initialValue: _view,
-            decoration: const InputDecoration(labelText: 'Work queue'),
-            items: [
-              'Issues',
-              'Awaiting rider',
-              'Payments',
-              'Feedback',
-            ].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-            onChanged: (v) => setState(() {
-              _view = v!;
-            }),
+          padding: embedded
+              ? const EdgeInsets.symmetric(vertical: 16)
+              : const EdgeInsets.all(16),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: embedded ? 320 : double.infinity,
+              ),
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _view,
+                decoration: const InputDecoration(labelText: 'Work queue'),
+                items: ['Issues', 'Awaiting rider', 'Payments', 'Feedback']
+                    .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                    .toList(),
+                onChanged: (v) => setState(() {
+                  _view = v!;
+                }),
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -140,7 +140,9 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
                   .where((d) => (d.data()['feedback']['rating'] as num) >= 4)
                   .length;
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                padding: embedded
+                    ? const EdgeInsets.only(bottom: 72)
+                    : const EdgeInsets.fromLTRB(16, 16, 16, 88),
                 children: [
                   if (_view == 'Feedback')
                     Text(
@@ -155,12 +157,13 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Order ${doc.data()['orderNumber'] ?? doc.id.substring(0, doc.id.length.clamp(0, 8))}',
+                              _orderLabel(doc),
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             Text(
                               '${doc.data()['orderStatus']} · RM ${((doc.data()['totalAmount'] as num?) ?? 0).toStringAsFixed(2)}',
                             ),
+                            const SizedBox(height: 8),
                             if (_view == 'Issues') ...[
                               Text(
                                 issueReasons[doc.data()['support']['reason']] ??
@@ -170,10 +173,11 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
                                 doc.data()['support']['comment']?.toString() ??
                                     '',
                               ),
+                              const SizedBox(height: 8),
                               FilledButton(
                                 onPressed: _busy.contains(doc.id)
                                     ? null
-                                    : () => _resolve(doc.id),
+                                    : () => _resolve(doc),
                                 child: const Text('Respond and resolve'),
                               ),
                             ],
@@ -215,54 +219,16 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
           ),
         ),
       ],
-    ),
-  );
-}
-
-class _ResolutionDialog extends StatefulWidget {
-  const _ResolutionDialog();
-  @override
-  State<_ResolutionDialog> createState() => _ResolutionDialogState();
-}
-
-class _ResolutionDialogState extends State<_ResolutionDialog> {
-  final _text = TextEditingController();
-  final _form = GlobalKey<FormState>();
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
+    );
+    return Scaffold(
+      appBar: embedded
+          ? null
+          : AppBar(
+              leading: const PageBackButton(),
+              centerTitle: false,
+              title: const Text('Store support'),
+            ),
+      body: embedded ? AdminPage(child: queues) : queues,
+    );
   }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Response to customer'),
-    content: Form(
-      key: _form,
-      child: TextFormField(
-        controller: _text,
-        maxLength: 500,
-        minLines: 2,
-        maxLines: 4,
-        decoration: const InputDecoration(labelText: 'Resolution'),
-        validator: (v) => v == null || v.trim().isEmpty
-            ? 'Describe how the issue was resolved.'
-            : null,
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Back'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_form.currentState!.validate()) {
-            Navigator.pop(context, _text.text.trim());
-          }
-        },
-        child: const Text('Resolve issue'),
-      ),
-    ],
-  );
 }

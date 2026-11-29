@@ -1,4 +1,7 @@
+import '../../admin/admin_layout.dart';
 import '../../admin/admin_theme.dart';
+import '../../admin/admin_widgets.dart';
+import '../../../core/widgets/app_form_dialog.dart';
 import 'package:bloom_and_bunch_kl/core/widgets/page_navigation.dart';
 import '../../../core/widgets/firestore_page.dart';
 import 'package:bloom_and_bunch_kl/core/theme/app_colors.dart';
@@ -13,9 +16,14 @@ import 'package:image_picker/image_picker.dart';
 import '../../../models/flower_model.dart';
 
 class FloristInventoryScreen extends StatelessWidget {
-  const FloristInventoryScreen({super.key, this.showAppBar = true});
+  const FloristInventoryScreen({
+    super.key,
+    this.showAppBar = true,
+    this.flowerId,
+  });
 
   final bool showAppBar;
+  final String? flowerId;
 
   Future<void> _updateStock(String documentId, int change) async {
     final documentReference = FirebaseFirestore.instance
@@ -289,82 +297,89 @@ class FloristInventoryScreen extends StatelessWidget {
               }
             }
 
-            return AlertDialog(
-              title: Text(isEditing ? 'Edit Flower' : 'Add Flower'),
-              content: SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      GestureDetector(
-                        onTap: isUploading ? null : selectImage,
-                        child: Container(
-                          height: 150,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: AdminTheme.sharedColor(
-                              context,
-                              AppColors.inputFill,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AdminTheme.sharedColor(
-                                context,
-                                AppColors.inputBorder,
-                              ),
-                            ),
+            return AppFormDialog(
+              title: Text(isEditing ? 'Edit flower' : 'Add flower'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      height: 150,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AdminTheme.sharedColor(
+                          context,
+                          AppColors.inputFill,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AdminTheme.sharedColor(
+                            context,
+                            AppColors.inputBorder,
                           ),
-                          child: _buildFormImage(selectedImage, imageUrl),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: nameController,
-                        enabled: !isUploading,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Flower name',
-                          hintText: 'Example: Red Rose',
-                          border: OutlineInputBorder(),
+                      child: _buildFormImage(selectedImage, imageUrl),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: isUploading ? null : selectImage,
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: Text(
+                          selectedImage == null && imageUrl.isEmpty
+                              ? 'Add image'
+                              : 'Change image',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: categoryController,
-                        enabled: !isUploading,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Category',
-                          hintText: 'Example: Roses',
-                          border: OutlineInputBorder(),
-                        ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: nameController,
+                      enabled: !isUploading,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Flower name',
+                        hintText: 'Example: Red Rose',
+                        border: OutlineInputBorder(),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: priceController,
-                        enabled: !isUploading,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Price per stem',
-                          prefixText: 'RM ',
-                          border: OutlineInputBorder(),
-                        ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: categoryController,
+                      enabled: !isUploading,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        hintText: 'Example: Roses',
+                        border: OutlineInputBorder(),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: stockController,
-                        enabled: !isUploading,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Stock quantity',
-                          border: OutlineInputBorder(),
-                        ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: priceController,
+                      enabled: !isUploading,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                    ],
-                  ),
+                      decoration: const InputDecoration(
+                        labelText: 'Price per stem',
+                        prefixText: 'RM ',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: stockController,
+                      enabled: !isUploading,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Stems on hand',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               actions: [
@@ -376,8 +391,8 @@ class FloristInventoryScreen extends StatelessWidget {
                         },
                   child: const Text('Cancel'),
                 ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
+                FilledButton(
+                  style: FilledButton.styleFrom(
                     backgroundColor: AdminTheme.sharedColor(
                       context,
                       AppColors.primary,
@@ -394,7 +409,7 @@ class FloristInventoryScreen extends StatelessWidget {
                             color: Colors.white,
                           ),
                         )
-                      : Text(isEditing ? 'Save Changes' : 'Add Flower'),
+                      : Text(isEditing ? 'Save changes' : 'Add flower'),
                 ),
               ],
             );
@@ -435,6 +450,9 @@ class FloristInventoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final flowersRef = FirebaseFirestore.instance.collection('flowers');
+    final id = flowerId;
+    final selectedFlower = id != null && id.isNotEmpty && !id.contains('/');
     return Scaffold(
       backgroundColor: AdminTheme.sharedColor(context, AppColors.background),
       appBar: showAppBar
@@ -449,77 +467,99 @@ class FloristInventoryScreen extends StatelessWidget {
               foregroundColor: AppColors.onPrimary,
             )
           : null,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          _showAddFlowerDialog(context);
-        },
-        backgroundColor: AdminTheme.sharedColor(context, AppColors.primary),
-        foregroundColor: AppColors.onPrimary,
-        icon: const Icon(Icons.add),
-        label: const Text('Add Flower'),
-      ),
-      body: FirestorePage(
-        query: FirebaseFirestore.instance
-            .collection('flowers')
-            .orderBy('category'),
-        emptyMessage: 'No flowers yet. Use Add Flower to create one.',
-        builder: (context, docs) {
-          final flowers = docs.map((document) {
-            return FlowerModel.fromMap(document.data(), document.id);
-          }).toList();
+      floatingActionButton: selectedFlower
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () {
+                _showAddFlowerDialog(context);
+              },
+              backgroundColor: AdminTheme.sharedColor(
+                context,
+                AppColors.primary,
+              ),
+              foregroundColor: AppColors.onPrimary,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Flower'),
+            ),
+      body: Column(
+        children: [
+          if (selectedFlower)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () =>
+                    openAdminPage(context, const FloristInventoryScreen()),
+                icon: const Icon(Icons.arrow_back),
+                label: const Text('Show all flowers'),
+              ),
+            ),
+          Expanded(
+            child: FirestorePage(
+              query: selectedFlower
+                  ? flowersRef.where(FieldPath.documentId, isEqualTo: id)
+                  : flowersRef.orderBy('category'),
+              emptyMessage: selectedFlower
+                  ? 'This flower is unavailable.'
+                  : 'No flowers yet. Use Add Flower to create one.',
+              builder: (context, docs) {
+                final flowers = docs.map((document) {
+                  return FlowerModel.fromMap(document.data(), document.id);
+                }).toList();
 
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 160),
-            itemCount: flowers.length,
-            itemBuilder: (context, index) {
-              final flower = flowers[index];
+                return InventoryItemList(
+                  itemCount: flowers.length,
+                  itemBuilder: (context, index) {
+                    final flower = flowers[index];
 
-              return FlowerInventoryCard(
-                flower: flower,
-                onEdit: () {
-                  _showEditFlowerDialog(context, flower);
-                },
-                onDecreaseStock: () async {
-                  try {
-                    await _updateStock(flower.flowerId, -1);
-                  } catch (error) {
-                    if (!context.mounted) return;
+                    return FlowerInventoryCard(
+                      flower: flower,
+                      onEdit: () {
+                        _showEditFlowerDialog(context, flower);
+                      },
+                      onDecreaseStock: () async {
+                        try {
+                          await _updateStock(flower.flowerId, -1);
+                        } catch (error) {
+                          if (!context.mounted) return;
 
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Unable to update stock: $error'),
-                        backgroundColor: AdminTheme.sharedColor(
-                          context,
-                          AppColors.primaryDark,
-                        ),
-                      ),
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Unable to update stock: $error'),
+                              backgroundColor: AdminTheme.sharedColor(
+                                context,
+                                AppColors.primaryDark,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      onIncreaseStock: () async {
+                        try {
+                          await _updateStock(flower.flowerId, 1);
+                        } catch (error) {
+                          if (!context.mounted) return;
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Unable to update stock: $error'),
+                              backgroundColor: AdminTheme.sharedColor(
+                                context,
+                                AppColors.primaryDark,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      onAvailabilityChanged: (value) {
+                        _toggleAvailability(context, flower, value);
+                      },
                     );
-                  }
-                },
-                onIncreaseStock: () async {
-                  try {
-                    await _updateStock(flower.flowerId, 1);
-                  } catch (error) {
-                    if (!context.mounted) return;
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Unable to update stock: $error'),
-                        backgroundColor: AdminTheme.sharedColor(
-                          context,
-                          AppColors.primaryDark,
-                        ),
-                      ),
-                    );
-                  }
-                },
-                onAvailabilityChanged: (value) {
-                  _toggleAvailability(context, flower, value);
-                },
-              );
-            },
-          );
-        },
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

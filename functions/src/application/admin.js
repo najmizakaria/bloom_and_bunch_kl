@@ -78,6 +78,41 @@ function createAdminHandlers({
     return Math.round((value ?? 0) * 100);
   }
   return {
+    async activityReferences(req) {
+      await authorize(req);
+      const { feed, ids } = req.data ?? {};
+      if (!['alerts', 'history'].includes(feed) || !Array.isArray(ids) || ids.length > 20)
+        d.fail('Invalid activity references.');
+
+      const read = (collection, ids, fieldMask) => ids.size
+        ? db.getAll(...Array.from(ids, (id) => db.collection(collection).doc(id)), { fieldMask })
+        : [];
+      const documentId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value)
+        ? value : null;
+      const text = (value) => typeof value === 'string' ? value.trim() || null : null;
+      const events = await read(feed === 'history' ? 'admin_audit' : 'admin_alerts',
+        new Set(ids.map(d.id)), ['action', 'orderId', 'orderNumber', 'target', 'actorId']);
+      const orders = new Set(), actors = new Set();
+      const entries = events.filter((event) => event.exists).map((event) => {
+        const data = event.data();
+        const orderId = documentId(data.orderId) ?? (['order_updated', 'payment_verified'].includes(data.action)
+          ? documentId(data.target) : null);
+        const actorId = feed === 'history' ? documentId(data.actorId) : null;
+        if (orderId && !text(data.orderNumber)) orders.add(orderId);
+        if (actorId && actorId.toLowerCase() !== 'system') actors.add(actorId);
+        return { id: event.id, orderId, actorId, orderNumber: text(data.orderNumber) };
+      });
+      const [orderDocs, actorDocs] = await Promise.all([
+        read('orders', orders, ['orderNumber']),
+        read('users', actors, ['name']),
+      ]);
+      const orderNumbers = new Map(orderDocs.map((doc) => [doc.id, text(doc.data()?.orderNumber)]));
+      const actorNames = new Map(actorDocs.map((doc) => [doc.id, text(doc.data()?.name)]));
+      return Object.fromEntries(entries.map(({ id, orderId, actorId, orderNumber }) => [id, {
+        orderNumber: orderNumber ?? orderNumbers.get(orderId) ?? null,
+        actorName: actorNames.get(actorId) ?? null,
+      }]));
+    },
     async summary(req) {
       await authorize(req);
       const o = db.collection('orders'),

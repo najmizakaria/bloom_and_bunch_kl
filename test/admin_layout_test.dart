@@ -9,11 +9,21 @@ import 'package:bloom_and_bunch_kl/features/admin/admin_staff_screen.dart';
 import 'package:bloom_and_bunch_kl/features/admin/rider_history_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Metadata extends Fake implements SnapshotMetadata {
   @override
   bool get isFromCache => false;
+}
+
+class _OrderSnapshot extends Fake
+    implements DocumentSnapshot<Map<String, dynamic>> {
+  _OrderSnapshot(this.order);
+  final Map<String, dynamic> order;
+
+  @override
+  Map<String, dynamic> data() => order;
 }
 
 class _Snapshot extends Fake implements QuerySnapshot<Map<String, dynamic>> {
@@ -84,33 +94,127 @@ Widget _app(Widget child, {double scale = 1}) => MaterialApp(
 );
 
 void main() {
+  for (final (width, scale) in [(390.0, 2.0), (1440.0, 1.0)]) {
+    testWidgets(
+      'order details use the correct provider and contextual dialogs at $width',
+      (tester) async {
+        _size(tester, Size(width, 1000));
+        final order = _OrderSnapshot({
+          'orderNumber': '#ORDER0011',
+          'orderStatus': 'Completed',
+          'paymentStatus': 'paid',
+          'orderMode': 'stripe_sandbox',
+          'totalAmount': 28,
+          'paymentId': 'sample-provider-reference',
+          'createdAt': Timestamp.fromMillisecondsSinceEpoch(0),
+          'support': {
+            'status': 'open',
+            'reason': 'wrong_address',
+            'comment': 'Please check the gate.',
+          },
+        });
+        await tester.pumpWidget(
+          _app(
+            AdminOrderDetailScreen(
+              orderId: 'test-order',
+              orderStream: Stream.value(order),
+            ),
+            scale: scale,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Order #ORDER0011'), findsOneWidget);
+        expect(find.textContaining('ToyyibPay'), findsNothing);
+        final verify = find.text('Verify payment').hitTestable();
+        await tester.scrollUntilVisible(
+          verify,
+          220,
+          maxScrolls: 25,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Stripe simulation'), findsOneWidget);
+        expect(find.text('sample-provider-reference'), findsNothing);
+        await tester.tap(verify);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Check the payment status for Order #ORDER0011 using Stripe simulation.',
+          ),
+          findsOneWidget,
+        );
+        if (scale == 1) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else {
+          await tester.tap(find.text('Cancel'));
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+
+        final respond = find.text('Respond and resolve').hitTestable();
+        await tester.scrollUntilVisible(
+          respond,
+          220,
+          maxScrolls: 25,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(respond);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Order #ORDER0011'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Address or entrance problem'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Send response and resolve'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Describe how the issue was resolved.'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'overview shows payments, every tracking stage and recent order links',
     (tester) async {
       _size(tester, const Size(1920, 1200));
       Widget? opened;
+      var summaryLoads = 0;
       await tester.pumpWidget(
         _app(
           AdminNavigationScope(
             open: (page) => opened = page,
             child: AdminOverview(
-              summaryLoader: () async => {
-                'generatedAt': 0,
-                'completed': 14,
-                'recentOrders': [
-                  {
-                    'id': 'legacy-order',
-                    'orderNumber': '#ORDER0050',
-                    'recipientName': 'Rina',
-                    'orderStatus': 'Delivered',
-                  },
-                  {
-                    'id': 'expired-order',
-                    'orderStatus': 'Cancelled',
-                    'paymentStatus': 'expired',
-                  },
-                  {'id': 'cancelled-order', 'orderStatus': 'Cancelled'},
-                ],
+              summaryLoader: () async {
+                summaryLoads++;
+                return {
+                  'generatedAt': 0,
+                  'completed': 14,
+                  'recentOrders': [
+                    {
+                      'id': 'legacy-order',
+                      'orderNumber': '#ORDER0050',
+                      'recipientName': 'Rina',
+                      'orderStatus': 'Delivered',
+                    },
+                    {
+                      'id': 'expired-order',
+                      'orderStatus': 'Cancelled',
+                      'paymentStatus': 'expired',
+                    },
+                    {'id': 'cancelled-order', 'orderStatus': 'Cancelled'},
+                  ],
+                };
               },
             ),
           ),
@@ -132,9 +236,11 @@ void main() {
       expect(tops[3], greaterThan(tops[0]));
       expect(tops[9], greaterThan(tops[3]));
       expect(find.textContaining('Manual payments'), findsNothing);
-      expect(find.text('Live payments this month'), findsOneWidget);
-      expect(find.text('Demo payments this month'), findsOneWidget);
+      expect(find.text('Payments this month'), findsOneWidget);
+      expect(find.text('Simulated payments this month'), findsOneWidget);
       expect(find.textContaining('Payment totals use'), findsNothing);
+      expect(find.textContaining('Updated '), findsNothing);
+      expect(find.textContaining('Refreshes every 30 seconds'), findsNothing);
       expect(find.text('Delivered'), findsOneWidget);
       expect(find.text('Payment expired'), findsOneWidget);
       expect(find.text('Cancelled'), findsOneWidget);
@@ -146,21 +252,115 @@ void main() {
       expect((opened as AdminOrdersScreen).initialStatus, 'Rider assigned');
       await tester.tap(find.text('Payment pending'));
       expect((opened as AdminOrdersScreen).initialPayment, 'pending');
-      await tester.tap(find.text('Live payments this month'));
+      await tester.tap(find.text('Payments this month'));
       final liveOrders = opened as AdminOrdersScreen;
       expect(liveOrders.initialMode, 'stripe_live');
       expect(liveOrders.initialPayment, 'paid');
       expect(liveOrders.initialDateField, 'paidAt');
-      await tester.tap(find.text('Demo payments this month'));
+      await tester.tap(find.text('Simulated payments this month'));
       final demoOrders = opened as AdminOrdersScreen;
       expect(demoOrders.initialMode, 'sandbox');
       expect(demoOrders.initialPayment, 'paid');
       expect(demoOrders.initialDateField, 'paidAt');
       await tester.tap(find.text('#ORDER0050'));
       expect((opened as AdminOrderDetailScreen).orderId, 'legacy-order');
+
+      expect(summaryLoads, 1);
+      await tester.tap(find.text('Refresh'));
+      await tester.pumpAndSettle();
+      expect(summaryLoads, 2);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      expect(summaryLoads, 3);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('orders show a clear detail action and compact filters', (
+    tester,
+  ) async {
+    _size(tester, const Size(1440, 960));
+    Widget? opened;
+    await tester.pumpWidget(
+      _app(
+        AdminNavigationScope(
+          open: (page) => opened = page,
+          child: AdminSectionScope(
+            child: AdminOrdersScreen(
+              initialPayment: 'paid',
+              initialDateField: 'paidAt',
+              ordersLoader: (_) async => {
+                'orders': [
+                  {
+                    'id': 'order-one',
+                    'orderNumber': '#ORDER0001',
+                    'recipientName': 'Rina',
+                    'orderStatus': 'Rider assigned',
+                    'paymentStatus': 'paid',
+                    'orderMode': 'stripe_sandbox',
+                    'totalAmount': 60,
+                  },
+                ],
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.text('Paid\nStripe simulation'), findsOneWidget);
+    expect(find.text('Payment date range'), findsOneWidget);
+    await tester.tap(find.text('View'));
+    expect((opened as AdminOrderDetailScreen).orderId, 'order-one');
+
+    tester.view.physicalSize = const Size(390, 960);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('#ORDER0001'), findsOneWidget);
+    expect(find.text('Payment date range'), findsNothing);
+    await tester.tap(find.text('Filters applied'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment date range'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'admin inventory adapts its columns without dropping the last item',
+    (tester) async {
+      _size(tester, const Size(1440, 960));
+      await tester.pumpWidget(
+        _app(
+          AdminSectionScope(
+            child: InventoryItemList(
+              itemCount: 3,
+              header: const Text('Inventory header'),
+              itemBuilder: (_, index) =>
+                  SizedBox(height: 64, child: Text('Item $index')),
+            ),
+          ),
+        ),
+      );
+      final first = find.text('Item 0');
+      final second = find.text('Item 1');
+      final third = find.text('Item 2');
+      expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+      expect(
+        tester.getTopLeft(third).dy,
+        greaterThan(tester.getTopLeft(first).dy),
+      );
+
+      tester.view.physicalSize = const Size(390, 960);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(second).dx, tester.getTopLeft(first).dx);
+      expect(
+        tester.getTopLeft(second).dy,
+        greaterThan(tester.getTopLeft(first).dy),
+      );
+      expect(third, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'rider directory offers contact review for every rider and loads more riders automatically',
     (tester) async {

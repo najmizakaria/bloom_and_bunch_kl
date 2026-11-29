@@ -16,94 +16,107 @@ class AdminSettingsScreen extends StatelessWidget {
     child: ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        const AdminHeading(
-          title: 'Administration',
-          subtitle: 'Manage your account, store operations and preferences.',
+        const AdminHeading(title: 'Settings'),
+        const SizedBox(height: 24),
+        Text('Account', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Admin profile'),
+                subtitle: const Text('Update your name and phone number'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openAdminPage(context, const AdminProfileScreen()),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: const Text('Security'),
+                subtitle: const Text(
+                  'Reset your password through your registered email',
+                ),
+                trailing: const Icon(Icons.mail_outline),
+                onTap: () async {
+                  final u = FirebaseAuth.instance.currentUser;
+                  if (u?.email == null) return;
+                  if (!u!.providerData.any((p) => p.providerId == 'password')) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Manage sign-in security through your Google account.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  await adminAction(
+                    context,
+                    () => FirebaseAuth.instance.sendPasswordResetEmail(
+                      email: u.email!,
+                    ),
+                    success: 'Password reset email sent. Check your inbox.',
+                  );
+                },
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.notifications_outlined),
+                title: const Text('Notifications'),
+                subtitle: const Text(
+                  'Save admin alert preferences and device push settings',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () =>
+                    openAdminPage(context, const AdminPreferencesScreen()),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
+        Text('Store', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
         Card(
-          child: ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Admin profile'),
-            subtitle: const Text('Update your name and phone number'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openAdminPage(context, const AdminProfileScreen()),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: const Text('Security'),
-            subtitle: const Text(
-              'Reset your password through your registered email',
-            ),
-            onTap: () async {
-              final u = FirebaseAuth.instance.currentUser;
-              if (u?.email == null) return;
-              if (!u!.providerData.any((p) => p.providerId == 'password')) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Manage sign-in security through your Google account.',
-                    ),
-                  ),
-                );
-                return;
-              }
-              await adminAction(
-                context,
-                () => FirebaseAuth.instance.sendPasswordResetEmail(
-                  email: u.email!,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.storefront_outlined),
+                title: const Text('Store operations'),
+                subtitle: const Text(
+                  'Opening days, delivery area, cutoff and capacity',
                 ),
-                success: 'Password reset email sent. Check your inbox.',
-              );
-            },
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () =>
+                    openAdminPage(context, const AdminStorePolicyScreen()),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.support_agent),
+                title: const Text('Order support and feedback'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () =>
+                    openAdminPage(context, const StoreOperationsScreen()),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('Administrative activity'),
+                subtitle: const Text(
+                  'Staff access, payment checks, store changes and order events',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openAdminPage(
+                  context,
+                  const AdminActivityScreen(audit: true),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.storefront_outlined),
-            title: const Text('Store operations'),
-            subtitle: const Text(
-              'Opening days, delivery area, cutoff and capacity',
-            ),
-            onTap: () => openAdminPage(context, const AdminStorePolicyScreen()),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.notifications_outlined),
-            title: const Text('Notifications'),
-            subtitle: const Text(
-              'Save admin alert preferences and device push settings',
-            ),
-            onTap: () => openAdminPage(context, const AdminPreferencesScreen()),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.support_agent),
-            title: const Text('Order support and feedback'),
-            onTap: () => openAdminPage(context, const StoreOperationsScreen()),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.history),
-            title: const Text('Administrative activity'),
-            subtitle: const Text(
-              'Staff access, payment checks, store changes and order events',
-            ),
-            onTap: () =>
-                openAdminPage(context, const AdminActivityScreen(audit: true)),
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
         const LogoutTile(),
       ],
     ),

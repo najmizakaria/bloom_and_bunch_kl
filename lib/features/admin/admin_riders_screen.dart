@@ -33,14 +33,27 @@ class AdminRidersScreen extends StatelessWidget {
         automaticallyImplyLeading: standalone,
         title: standalone ? const Text('Riders') : null,
         toolbarHeight: standalone ? kToolbarHeight : 0,
-        bottom: const TabBar(
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: [
-            Tab(text: 'Directory & locations'),
-            Tab(text: 'Applications'),
-            Tab(text: 'Delivery history'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Align(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AdminPage.maxWidth),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: MediaQuery.sizeOf(context).width < 600 ? 16 : 24,
+                ),
+                child: const TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(text: 'Directory & locations'),
+                    Tab(text: 'Applications'),
+                    Tab(text: 'Delivery history'),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
       body: const TabBarView(
@@ -78,7 +91,7 @@ class _AdminRiderDirectoryState extends State<AdminRiderDirectory> {
   String _delivery(Map<String, dynamic> p) => p['suspended'] == true
       ? 'Suspended'
       : p['activeDeliveryId'] != null
-      ? 'On delivery'
+      ? 'Active delivery'
       : 'No active delivery';
   Widget _deliveryBadge(Map<String, dynamic> p) => AdminBadge(
     _delivery(p),
@@ -90,10 +103,10 @@ class _AdminRiderDirectoryState extends State<AdminRiderDirectory> {
   );
   Widget _locationBadge(Map<String, dynamic> p) => AdminBadge(
     p['location'] is! Map
-        ? 'Not shared'
+        ? 'Location not shared'
         : _fresh(p)
         ? 'Recent location'
-        : 'Stale location',
+        : 'Location out of date',
     color: _fresh(p) ? Color(0xFF237E61) : AdminTheme.muted,
   );
   String _updated(Map<String, dynamic> p) {
@@ -110,6 +123,13 @@ class _AdminRiderDirectoryState extends State<AdminRiderDirectory> {
   Widget _actions(Map<String, dynamic> p) {
     return PopupMenuButton<String>(
       tooltip: 'Actions for ${p['name']}',
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [Text('Actions'), Icon(Icons.expand_more, size: 18)],
+        ),
+      ),
       onSelected: (value) async {
         if (value == 'contact') {
           final saved = await showDialog<bool>(

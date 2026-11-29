@@ -266,6 +266,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('order details return to the originating rider tab and filters', (
+    tester,
+  ) async {
+    _size(tester, 1280);
+    final browser = _Browser('/admin/riders?tab=2');
+    await tester.pumpWidget(_app(browser));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('filter-riders')),
+      'Keep delivery history filter',
+    );
+    await tester.tap(find.text('Open order'));
+    await tester.pumpAndSettle();
+    expect(browser.reported.last.queryParameters['returnTo'], 'riders');
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(browser.reported.last.toString(), '/admin/riders?tab=2');
+    expect(find.text('Keep delivery history filter'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 768.0]) {
     testWidgets('drawer navigation fits $width pixels with large text', (
       tester,
@@ -358,6 +380,11 @@ void main() {
       expect(find.text('Siti Wong'), findsOneWidget);
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('ADMIN_CAPTURE')) {
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).last)
+            .position
+            .jumpTo(0);
+        await tester.pumpAndSettle();
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(const ValueKey('capture')),
         );
