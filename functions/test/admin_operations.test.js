@@ -55,6 +55,31 @@ test('summary separates live Stripe, manual, unpaid and sandbox amounts',{skip:!
  const after=await api.adminSummary.run(req('adm_owner'));assert.equal(after.todayPaidSen-before.todayPaidSen,1234);assert.equal(after.monthPaidSen-before.monthPaidSen,1234);assert.equal(after.sandboxPaidSen-before.sandboxPaidSen,4500);
  assert.equal(after.liveStripePaidSen-before.liveStripePaidSen,6800);
 });
+test('summary returns only the five latest orders with dashboard fields', {skip: !enabled}, async () => {
+  const batch = db.batch();
+  const start = Date.now() + 60000;
+  for (let index = 0; index < 6; index++) {
+    batch.set(db.doc('orders/adm_recent_' + index), {
+      createdAt: Timestamp.fromMillis(start + index),
+      orderNumber: '#ORDER990' + index,
+      recipientName: 'Recent recipient',
+      recipientPhone: '0123456789',
+      orderStatus: 'Rider assigned',
+      paymentStatus: 'paid',
+    });
+  }
+  await batch.commit();
+
+  const {recentOrders} = await api.adminSummary.run(req('adm_owner'));
+  assert.deepEqual(recentOrders.map((order) => order.id), [5, 4, 3, 2, 1].map((index) => 'adm_recent_' + index));
+  assert.deepEqual(recentOrders[0], {
+    id: 'adm_recent_5',
+    orderNumber: '#ORDER9905',
+    recipientName: 'Recent recipient',
+    orderStatus: 'Rider assigned',
+    paymentStatus: 'paid',
+  });
+});
 test('store operations persist valid changes, reject payment mode changes and audit the update',{skip:!enabled},async()=>{
  await assert.rejects(()=>api.saveAdminStorePolicy.run(req('adm_owner',{policy:{mode:'manual'}})));
  await assert.rejects(()=>api.saveAdminStorePolicy.run(req('adm_owner',{policy:{openingHour:18,cutoffHour:8}})));

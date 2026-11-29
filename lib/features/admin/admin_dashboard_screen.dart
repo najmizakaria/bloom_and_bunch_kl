@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/fulfillment_constants.dart';
+import '../../core/constants/payment_modes.dart';
 import '../../core/services/admin_service.dart';
 import 'admin_shell.dart';
 import '../../core/utils/malaysia_time.dart';
 import '../florist/screens/florist_products_screen.dart';
 import '../support/store_operations_screen.dart';
+import 'admin_dashboard_orders.dart';
+import 'admin_order_detail_screen.dart';
 import 'admin_widgets.dart';
 import 'admin_orders_screen.dart';
 import 'admin_riders_screen.dart';
@@ -27,8 +31,7 @@ class AdminOverview extends StatelessWidget {
     builder: (data, refresh) {
       String amount(String key) =>
           'RM ${((data[key] as num? ?? 0) / 100).toStringAsFixed(2)}';
-      AdminMetric metric(String title, String value, VoidCallback onTap) =>
-          AdminMetric(title, value, onTap);
+      String count(String key) => '${data[key] ?? 0}';
       final now = DateTime.now().toUtc().add(const Duration(hours: 8));
       final today = DateTime(now.year, now.month, now.day);
       final month = DateTimeRange(
@@ -51,6 +54,35 @@ class AdminOverview extends StatelessWidget {
           initialDateField: dateField,
         ),
       );
+      Widget sectionTitle(String title) => Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
+      const stages = [
+        (DashboardOrderStatus.preparation, 'preparation', 'preparation'),
+        (DashboardOrderStatus.ready, 'ready', OrderStatuses.readyForDelivery),
+        (
+          DashboardOrderStatus.assigned,
+          'assigned',
+          OrderStatuses.riderAssigned,
+        ),
+        (
+          DashboardOrderStatus.delivering,
+          'delivering',
+          OrderStatuses.outForDelivery,
+        ),
+        (
+          DashboardOrderStatus.confirmation,
+          'confirmation',
+          OrderStatuses.awaitingConfirmation,
+        ),
+        (DashboardOrderStatus.completed, 'completed', OrderStatuses.completed),
+      ];
       return AdminPage(
         child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
@@ -68,30 +100,23 @@ class AdminOverview extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            AdminMetricSections(
+            sectionTitle('Payments'),
+            const SizedBox(height: 12),
+            AdminMetricGrid(
               metrics: [
-                metric(
-                  'Manual payments received today',
-                  amount('todayPaidSen'),
+                AdminMetric(
+                  'Live payments this month',
+                  amount('liveStripePaidSen'),
                   () => orders(
                     payment: 'paid',
-                    mode: 'manual',
-                    dates: DateTimeRange(start: today, end: today),
-                    dateField: 'paidAt',
-                  ),
-                ),
-                metric(
-                  'Manual payments received this month',
-                  amount('monthPaidSen'),
-                  () => orders(
-                    payment: 'paid',
-                    mode: 'manual',
+                    mode: stripeLiveMode,
                     dates: month,
                     dateField: 'paidAt',
                   ),
+                  icon: Icons.payments_outlined,
                 ),
-                metric(
-                  'Sandbox paid this month · test only',
+                AdminMetric(
+                  'Demo payments this month',
                   amount('sandboxPaidSen'),
                   () => orders(
                     payment: 'paid',
@@ -99,82 +124,86 @@ class AdminOverview extends StatelessWidget {
                     dates: month,
                     dateField: 'paidAt',
                   ),
+                  icon: Icons.science_outlined,
                 ),
-                metric(
-                  'Stripe payments received this month',
-                  amount('liveStripePaidSen'),
-                  () => orders(
-                    payment: 'paid',
-                    mode: 'stripe_live',
-                    dates: month,
-                    dateField: 'paidAt',
-                  ),
-                ),
-                metric(
-                  'Orders created this month',
-                  '${data['monthOrders'] ?? 0}',
-                  () => orders(dates: month),
-                ),
-                metric(
-                  'Awaiting / in preparation',
-                  '${data['preparation'] ?? 0}',
-                  () => orders(status: 'preparation'),
-                ),
-                metric(
-                  'Ready to ship',
-                  '${data['ready'] ?? 0}',
-                  () => orders(status: 'Ready for Delivery'),
-                ),
-                metric(
-                  'Rider assigned',
-                  '${data['assigned'] ?? 0}',
-                  () => orders(status: 'Rider assigned'),
-                ),
-                metric(
-                  'Out for delivery',
-                  '${data['delivering'] ?? 0}',
-                  () => orders(status: 'Out for Delivery'),
-                ),
-                metric(
-                  'Awaiting customer confirmation',
-                  '${data['confirmation'] ?? 0}',
-                  () => orders(status: 'Awaiting Customer Confirmation'),
-                ),
-                metric(
-                  'Pending payments',
-                  '${data['payments'] ?? 0}',
+                AdminMetric(
+                  DashboardOrderStatus.pendingPayment.label,
+                  count('payments'),
                   () => orders(payment: 'pending'),
+                  icon: DashboardOrderStatus.pendingPayment.icon,
+                  color: DashboardOrderStatus.pendingPayment.color,
                 ),
-                metric(
+              ],
+            ),
+            const SizedBox(height: 24),
+            sectionTitle('Order tracking'),
+            const SizedBox(height: 12),
+            AdminMetricGrid(
+              maxColumns: stages.length,
+              metrics: [
+                for (final (stage, key, filter) in stages)
+                  AdminMetric(
+                    stage.label,
+                    count(key),
+                    () => orders(status: filter),
+                    icon: stage.icon,
+                    color: stage.color,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            AdminHeading(
+              title: 'Recent orders',
+              actions: [
+                TextButton.icon(
+                  onPressed: () => orders(),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const Text('View all orders'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DashboardRecentOrders(
+              orders: [
+                for (final order in data['recentOrders'] as List? ?? [])
+                  Map<String, dynamic>.from(order as Map),
+              ],
+              onOpen: (id) =>
+                  openAdminPage(context, AdminOrderDetailScreen(orderId: id)),
+            ),
+            const SizedBox(height: 24),
+            sectionTitle('Store operations'),
+            const SizedBox(height: 12),
+            AdminMetricGrid(
+              metrics: [
+                AdminMetric(
+                  'Orders created this month',
+                  count('monthOrders'),
+                  () => orders(dates: month),
+                  icon: Icons.receipt_long_outlined,
+                ),
+                AdminMetric(
                   'Open support issues',
-                  '${data['issues'] ?? 0}',
+                  count('issues'),
                   () => openAdminPage(context, const StoreOperationsScreen()),
+                  icon: Icons.support_agent,
                 ),
-                metric(
+                AdminMetric(
                   'Pending rider applications',
-                  '${data['applications'] ?? 0}',
+                  count('applications'),
                   () => openAdminPage(
                     context,
                     const AdminRidersScreen(standalone: true, initialTab: 1),
                   ),
+                  icon: Icons.person_add_alt_1_outlined,
                 ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                'Payment totals use recorded payment dates in Malaysia time. Demo orders and payments without a recorded payment date are excluded. Sandbox payments are test transactions.',
-              ),
-            ),
+            const SizedBox(height: 24),
             Wrap(
               spacing: 12,
               runSpacing: 12,
               children: [
-                FilledButton.icon(
-                  onPressed: () => orders(),
-                  icon: const Icon(Icons.receipt_long),
-                  label: const Text('Manage orders'),
-                ),
                 OutlinedButton.icon(
                   onPressed: () =>
                       openAdminPage(context, const FloristProductsScreen()),

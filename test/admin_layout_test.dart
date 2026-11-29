@@ -1,6 +1,9 @@
 // ignore_for_file: subtype_of_sealed_class
 import 'package:bloom_and_bunch_kl/features/admin/admin_dashboard_screen.dart';
 import 'package:bloom_and_bunch_kl/features/admin/admin_layout.dart';
+import 'package:bloom_and_bunch_kl/features/admin/admin_navigation_scope.dart';
+import 'package:bloom_and_bunch_kl/features/admin/admin_order_detail_screen.dart';
+import 'package:bloom_and_bunch_kl/features/admin/admin_orders_screen.dart';
 import 'package:bloom_and_bunch_kl/features/admin/admin_riders_screen.dart';
 import 'package:bloom_and_bunch_kl/features/admin/admin_staff_screen.dart';
 import 'package:bloom_and_bunch_kl/features/admin/rider_history_screen.dart';
@@ -82,11 +85,36 @@ Widget _app(Widget child, {double scale = 1}) => MaterialApp(
 
 void main() {
   testWidgets(
-    'overview groups all twelve metrics into payments and operations',
+    'overview shows payments, every tracking stage and recent order links',
     (tester) async {
       _size(tester, const Size(1920, 1200));
+      Widget? opened;
       await tester.pumpWidget(
-        _app(AdminOverview(summaryLoader: () async => {'generatedAt': 0})),
+        _app(
+          AdminNavigationScope(
+            open: (page) => opened = page,
+            child: AdminOverview(
+              summaryLoader: () async => {
+                'generatedAt': 0,
+                'completed': 14,
+                'recentOrders': [
+                  {
+                    'id': 'legacy-order',
+                    'orderNumber': '#ORDER0050',
+                    'recipientName': 'Rina',
+                    'orderStatus': 'Delivered',
+                  },
+                  {
+                    'id': 'expired-order',
+                    'orderStatus': 'Cancelled',
+                    'paymentStatus': 'expired',
+                  },
+                  {'id': 'cancelled-order', 'orderStatus': 'Cancelled'},
+                ],
+              },
+            ),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       final cards = find.descendant(
@@ -96,19 +124,40 @@ void main() {
       expect(cards, findsNWidgets(12));
       final sizes = List.generate(12, (i) => tester.getSize(cards.at(i)));
       expect(sizes.take(3).every((size) => size == sizes.first), isTrue);
-      expect(sizes.skip(3).every((size) => size == sizes[3]), isTrue);
+      expect(sizes.skip(3).take(6).every((size) => size == sizes[3]), isTrue);
       final tops = List.generate(12, (i) => tester.getTopLeft(cards.at(i)).dy);
       expect(tops.take(3).toSet().length, 1);
-      expect(tops.skip(3).take(4).toSet().length, 1);
-      expect(tops.skip(7).take(4).toSet().length, 1);
+      expect(tops.skip(3).take(6).toSet().length, 1);
+      expect(tops.skip(9).toSet().length, 1);
       expect(tops[3], greaterThan(tops[0]));
-      expect(tops[7], greaterThan(tops[3]));
-      expect(tops[11], greaterThan(tops[7]));
-      expect(find.text('Rider assigned'), findsOneWidget);
-      expect(
-        tester.getTopLeft(cards.at(7)).dx,
-        tester.getTopLeft(cards.first).dx,
-      );
+      expect(tops[9], greaterThan(tops[3]));
+      expect(find.textContaining('Manual payments'), findsNothing);
+      expect(find.text('Live payments this month'), findsOneWidget);
+      expect(find.text('Demo payments this month'), findsOneWidget);
+      expect(find.textContaining('Payment totals use'), findsNothing);
+      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('Payment expired'), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('14'), findsOneWidget);
+
+      await tester.tap(find.text('Completed'));
+      expect((opened as AdminOrdersScreen).initialStatus, 'Completed');
+      await tester.tap(find.text('Rider assigned'));
+      expect((opened as AdminOrdersScreen).initialStatus, 'Rider assigned');
+      await tester.tap(find.text('Payment pending'));
+      expect((opened as AdminOrdersScreen).initialPayment, 'pending');
+      await tester.tap(find.text('Live payments this month'));
+      final liveOrders = opened as AdminOrdersScreen;
+      expect(liveOrders.initialMode, 'stripe_live');
+      expect(liveOrders.initialPayment, 'paid');
+      expect(liveOrders.initialDateField, 'paidAt');
+      await tester.tap(find.text('Demo payments this month'));
+      final demoOrders = opened as AdminOrdersScreen;
+      expect(demoOrders.initialMode, 'sandbox');
+      expect(demoOrders.initialPayment, 'paid');
+      expect(demoOrders.initialDateField, 'paidAt');
+      await tester.tap(find.text('#ORDER0050'));
+      expect((opened as AdminOrderDetailScreen).orderId, 'legacy-order');
       expect(tester.takeException(), isNull);
     },
   );

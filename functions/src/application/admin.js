@@ -99,6 +99,11 @@ function createAdminHandlers({
         count(db.collection('products')),
         count(o.where('orderStatus', '==', 'Rider assigned')),
         received(b.month, 'stripe_live'),
+        o.orderBy('createdAt', 'desc')
+          .select('orderNumber', 'recipientName', 'orderStatus', 'paymentStatus')
+          .limit(5)
+          .get()
+          .then((snapshot) => snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))),
       ]);
       return Object.fromEntries(
         [
@@ -117,6 +122,7 @@ function createAdminHandlers({
           'legacyProducts',
           'assigned',
           'liveStripePaidSen',
+          'recentOrders',
         ]
           .map((key, i) => [key, results[i]])
           .concat([['generatedAt', Date.now()]]),

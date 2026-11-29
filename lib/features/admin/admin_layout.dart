@@ -203,55 +203,35 @@ class AdminIdentifier extends StatelessWidget {
 }
 
 class AdminMetric {
-  const AdminMetric(this.title, this.value, this.onTap);
+  const AdminMetric(
+    this.title,
+    this.value,
+    this.onTap, {
+    required this.icon,
+    this.color = AdminTheme.primary,
+  });
   final String title, value;
   final VoidCallback onTap;
-}
-
-class AdminMetricSections extends StatelessWidget {
-  const AdminMetricSections({super.key, required this.metrics});
-  final List<AdminMetric> metrics;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        'Payments',
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 12),
-      AdminMetricGrid(metrics: metrics.take(3).toList(), maxColumns: 3),
-      const SizedBox(height: 28),
-      Text(
-        'Operational queues',
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: 12),
-      AdminMetricGrid(metrics: metrics.skip(3).toList()),
-    ],
-  );
+  final IconData icon;
+  final Color color;
 }
 
 class AdminMetricGrid extends StatelessWidget {
   const AdminMetricGrid({
     super.key,
     required this.metrics,
-    this.maxColumns = 4,
+    this.maxColumns = 3,
   });
   final List<AdminMetric> metrics;
   final int maxColumns;
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final columns = box.maxWidth >= 1100
+      final columns = box.maxWidth >= 1120
           ? maxColumns
-          : box.maxWidth >= 760
+          : box.maxWidth >= 680
           ? math.min(3, maxColumns)
-          : box.maxWidth >= 520
+          : box.maxWidth >= 330
           ? math.min(2, maxColumns)
           : 1;
       final width = (box.maxWidth - 16 * (columns - 1)) / columns;
@@ -267,23 +247,23 @@ class AdminMetricGrid extends StatelessWidget {
           text: TextSpan(text: metric.title, style: titleStyle),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: math.max(1, width - 76));
+        )..layout(maxWidth: math.max(1, width - 32));
         final value = TextPainter(
           text: TextSpan(text: metric.value, style: valueStyle),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: math.max(1, width - 36));
+        )..layout(maxWidth: math.max(1, width - 32));
         titleHeight = math.max(titleHeight, title.height);
         valueHeight = math.max(valueHeight, value.height);
         title.dispose();
         value.dispose();
       }
-      final height = math.max(132.0, titleHeight + valueHeight + 52);
+      final height = titleHeight + valueHeight + 76;
       return Wrap(
         spacing: 16,
         runSpacing: 16,
         children: [
-          for (final (index, metric) in metrics.indexed)
+          for (final metric in metrics)
             SizedBox(
               width: width,
               height: height,
@@ -293,51 +273,38 @@ class AdminMetricGrid extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: metric.onTap,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          width: 4,
-                          color: const [
-                            AdminTheme.primary,
-                            AdminTheme.success,
-                            AdminTheme.info,
-                            AdminTheme.warning,
-                          ][index % 4],
-                        ),
-                      ),
-                    ),
+                  child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: Text(
-                                metric.title,
-                                style: titleStyle.copyWith(
-                                  color: AdminTheme.primary,
-                                ),
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: metric.color.withValues(alpha: .09),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                metric.icon,
+                                size: 18,
+                                color: metric.color,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              index == 0
-                                  ? Icons.payments_outlined
-                                  : index == 1
-                                  ? Icons.receipt_long_outlined
-                                  : index == 2
-                                  ? Icons.local_shipping_outlined
-                                  : Icons.pending_actions_outlined,
-                              size: 28,
-                              color: AdminTheme.border,
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: AdminTheme.muted,
                             ),
                           ],
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 8),
                         Text(metric.value, style: valueStyle),
+                        const SizedBox(height: 4),
+                        Text(metric.title, style: titleStyle),
                       ],
                     ),
                   ),

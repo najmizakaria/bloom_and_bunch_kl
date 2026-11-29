@@ -306,23 +306,56 @@ void main() {
                   2,
                   30,
                 ).millisecondsSinceEpoch,
-                'todayPaidSen': 68500,
-                'monthPaidSen': 1245800,
+                'liveStripePaidSen': 1245800,
                 'sandboxPaidSen': 15000,
                 'monthOrders': 86,
                 'preparation': 12,
                 'ready': 4,
+                'assigned': 1,
                 'delivering': 7,
                 'confirmation': 3,
+                'completed': 52,
                 'payments': 5,
                 'issues': 2,
                 'applications': 3,
+                'recentOrders': [
+                  {
+                    'id': 'assigned',
+                    'orderNumber': '#ORDER0086',
+                    'recipientName': 'Aina Rahman',
+                    'orderStatus': 'Rider assigned',
+                    'paymentStatus': 'paid',
+                  },
+                  {
+                    'id': 'confirm',
+                    'orderNumber': '#ORDER0085',
+                    'recipientName': 'Lee Mei Ling',
+                    'orderStatus': 'Awaiting Customer Confirmation',
+                    'paymentStatus': 'paid',
+                  },
+                  {
+                    'id': 'payment',
+                    'orderNumber': '#ORDER0084',
+                    'recipientName': 'Siti Wong',
+                    'orderStatus': 'Awaiting Preparation',
+                    'paymentStatus': 'pending',
+                  },
+                ],
               },
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      final latest = find.text('#ORDER0086');
+      await tester.scrollUntilVisible(
+        latest,
+        280,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Aina Rahman'), findsOneWidget);
+      expect(find.text('Siti Wong'), findsOneWidget);
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('ADMIN_CAPTURE')) {
         final boundary = tester.renderObject<RenderRepaintBoundary>(
