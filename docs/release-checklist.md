@@ -27,6 +27,7 @@ The browser journey requires a running ChromeDriver on port 4444. Do not run it 
 - Confirm the permanent application ID before changing `com.example.bloom_and_bunch_kl`; changing it affects the installed-app identity and Firebase/OAuth registration.
 - Supply ignored `android/key.properties`: storeFile, storePassword, keyAlias, keyPassword. Paths are relative to the android directory or absolute. Keep the keystore backed up securely outside Git.
 - Release builds require the release signing file; debug signing is no longer a release fallback.
+- Set `MAPS_API_KEY_ANDROID` in the root `.env`. In the key's Google Cloud project, verify billing and Maps SDK for Android, then authorize the application ID and the release APK's signing SHA-1 under the key's Android application restrictions. Use `apksigner verify --print-certs` on the distributed APK to check its signer.
 - Verify icons/name, Android permission prompts, Maps, Google sign-in, notification permission and background delivery on an installed signed build.
 - On a Mac: configure existing iOS build keys and Apple signing, install pods, configure Crashlytics symbol upload, APNs and capabilities, then test the real app. No iOS build/device success is implied by Windows checks.
 - If monitoring is enabled, verify a staging crash/error and a known usage event. Default native SDK collection is disabled in the manifests; Dart enables collection only for configured monitoring builds.

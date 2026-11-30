@@ -85,6 +85,11 @@ class _NotificationSessionState extends State<NotificationSession> {
           body?.startsWith('Your order is now ') == true) {
         return;
       }
+      if (message.data['riderId'] == uid &&
+          body ==
+              'A ready-to-ship order is assigned to you. Collect it from the florist.') {
+        return;
+      }
       widget.messengerKey.currentState?.showSnackBar(
         SnackBar(
           content: Text(body ?? 'Your order has an update.'),
