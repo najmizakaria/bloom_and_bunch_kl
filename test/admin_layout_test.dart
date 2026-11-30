@@ -132,13 +132,13 @@ void main() {
           maxScrolls: 25,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Stripe simulation'), findsOneWidget);
+        expect(find.text('Stripe checkout'), findsOneWidget);
         expect(find.text('sample-provider-reference'), findsNothing);
         await tester.tap(verify);
         await tester.pumpAndSettle();
         expect(
           find.text(
-            'Check the payment status for Order #ORDER0011 using Stripe simulation.',
+            'Check the payment status for Order #ORDER0011 using Stripe checkout.',
           ),
           findsOneWidget,
         );
@@ -237,7 +237,7 @@ void main() {
       expect(tops[9], greaterThan(tops[3]));
       expect(find.textContaining('Manual payments'), findsNothing);
       expect(find.text('Payments this month'), findsOneWidget);
-      expect(find.text('Simulated payments this month'), findsOneWidget);
+      expect(find.text('Completed checkout value this month'), findsOneWidget);
       expect(find.textContaining('Payment totals use'), findsNothing);
       expect(find.textContaining('Updated '), findsNothing);
       expect(find.textContaining('Refreshes every 30 seconds'), findsNothing);
@@ -257,7 +257,7 @@ void main() {
       expect(liveOrders.initialMode, 'stripe_live');
       expect(liveOrders.initialPayment, 'paid');
       expect(liveOrders.initialDateField, 'paidAt');
-      await tester.tap(find.text('Simulated payments this month'));
+      await tester.tap(find.text('Completed checkout value this month'));
       final demoOrders = opened as AdminOrdersScreen;
       expect(demoOrders.initialMode, 'sandbox');
       expect(demoOrders.initialPayment, 'paid');
@@ -309,7 +309,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(Checkbox), findsNothing);
-    expect(find.text('Paid\nStripe simulation'), findsOneWidget);
+    expect(find.text('Checkout complete\nStripe checkout'), findsOneWidget);
     expect(find.text('Payment date range'), findsOneWidget);
     await tester.tap(find.text('View'));
     expect((opened as AdminOrderDetailScreen).orderId, 'order-one');

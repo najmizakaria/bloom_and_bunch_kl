@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/firestore_service.dart';
+import '../../../core/services/web_tab_session.dart';
 import '../../../models/user_model.dart';
 import '../../rider/screens/rider_home_screen.dart';
 import 'auth_welcome_screen.dart';
@@ -111,21 +113,32 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
 
-            // 4. Role-based Navigation
-            switch (user.activeRole) {
-              case 'florist':
-                return const FloristMainNavigationScreen();
-              case 'rider':
-                return const RiderHomeScreen();
-              case 'admin':
-                return const AdminMainScreen();
-              case 'customer':
-              default:
-                return const MainNavigationScreen();
-            }
+            if (!kIsWeb) return _dashboard(user.activeRole);
+            final uid = _profileUid;
+            return ListenableBuilder(
+              listenable: WebTabSession.dashboard,
+              builder: (context, child) {
+                final selected = WebTabSession.dashboard.value;
+                if (selected != null &&
+                    selected.uid == uid &&
+                    user.roles.contains(selected.role)) {
+                  return _dashboard(selected.role);
+                }
+                return _dashboard(
+                  user.roles.contains(user.role) ? user.role : user.roles.first,
+                );
+              },
+            );
           },
         );
       },
     );
   }
+
+  Widget _dashboard(String role) => switch (role) {
+    'florist' => const FloristMainNavigationScreen(),
+    'rider' => const RiderHomeScreen(),
+    'admin' => const AdminMainScreen(),
+    _ => const MainNavigationScreen(),
+  };
 }

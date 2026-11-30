@@ -258,7 +258,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 d['customerId'] == FirebaseAuth.instance.currentUser?.uid &&
                 checkoutId is String) ...[
               const SizedBox(height: 12),
-              ViewPaymentReceiptButton(checkoutId: checkoutId),
+              ViewPaymentReceiptButton(
+                checkoutId: checkoutId,
+                orderMode: d['orderMode'],
+              ),
             ],
             if (d['checkoutGroupId'] != null)
               RetryStreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

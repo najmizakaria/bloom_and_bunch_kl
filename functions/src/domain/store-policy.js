@@ -197,7 +197,7 @@ function createStorePolicy(configured) {
         policy.mode === STRIPE_LIVE_MODE
           ? 'Complete card payment before preparation or delivery. Unpaid reservations expire after 30 minutes.'
           : isOnlineMode(policy.mode)
-          ? 'Test payments only. Complete sandbox payment before preparation or delivery. Unpaid reservations expire after 30 minutes.'
+          ? 'Complete checkout before preparation or delivery. Unpaid reservations expire after 30 minutes.'
           : policy.paymentInstructions,
       areaLabel: policy.serviceArea?.label ?? 'Store delivery area',
       openingHour: policy.openingHour,

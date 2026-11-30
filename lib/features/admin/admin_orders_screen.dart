@@ -61,6 +61,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
     'ready_now' => 'Ready to Send',
     'pre_order' => 'Pre-Order',
     'custom' => 'Custom Bouquet',
+    'paid' => 'Complete',
     _ => paymentStatusLabel(paymentMethodLabel(value)),
   };
 
@@ -215,7 +216,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                   ),
                                   DropdownMenuItem(
                                     value: 'paidAt',
-                                    child: Text('Payment received'),
+                                    child: Text('Payment completed'),
                                   ),
                                 ],
                                 onChanged: (v) =>
@@ -312,9 +313,10 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
                                       );
                                   String paymentStatus(
                                     Map<String, dynamic> r,
-                                  ) => _label(
+                                  ) => paymentStatusLabel(
                                     (r['paymentStatus'] ?? 'Unknown')
                                         .toString(),
+                                    orderMode: r['orderMode'],
                                   );
                                   String paymentMode(Map<String, dynamic> r) =>
                                       _label(

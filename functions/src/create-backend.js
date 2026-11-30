@@ -67,7 +67,7 @@ function createBackend({ db }) {
     if (mode === STRIPE_MODE) {
       if (!/^pmc_[A-Za-z0-9]+$/.test(stripeConfiguration.value()) ||
           !/^https:\/\//.test(stripeReturnUrl.value()))
-        d.fail('Stripe sandbox checkout is not configured.', 'failed-precondition');
+        d.fail('Stripe Checkout is not configured.', 'failed-precondition');
       return;
     }
     if (

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
-    'receipt keeps the combined total and exports an itemized sandbox PDF',
+    'checkout summary keeps the combined total and exports an itemized PDF',
     () async {
       final receipt = PaymentReceipt({
         'orderMode': 'stripe_sandbox',
@@ -32,14 +32,15 @@ void main() {
       }, DateTime.utc(2026, 11, 19));
 
       expect(receipt.amount, 'RM 30.00');
-      expect(receipt.paidOn, contains('19 Nov 2026'));
-      expect(receipt.testPayment, isTrue);
+      expect(receipt.title, 'Order summary');
+      expect(receipt.totalLabel, 'Order total');
+      expect(receipt.dateLine, startsWith('Checkout completed on 19 Nov 2026'));
       expect(receipt.paymentMethod, 'Stripe');
       expect(
         receipt.deliveryDetails,
         'Test Recipient\n12 Jalan Melati, Kajang, Selangor',
       );
-      expect(receipt.filenameSuffix, '-0001');
+      expect(receipt.filename, 'Bloom-and-Bunch-Order-Summary-0001.pdf');
       expect(receipt.groups.first.items.single.quantity, 2);
       expect(receipt.groups.first.items.single.unitPrice, 'RM 10.00');
       expect(receipt.groups.first.items.single.amount, 'RM 20.00');
@@ -56,6 +57,17 @@ void main() {
       }
     },
   );
+  test('live Stripe payments retain receipt wording', () {
+    final receipt = PaymentReceipt({
+      'orderMode': 'stripe_live',
+      'totalSen': 3000,
+    }, DateTime.utc(2026, 11, 19));
+
+    expect(receipt.title, 'Payment receipt');
+    expect(receipt.totalLabel, 'Total paid');
+    expect(receipt.dateLine, startsWith('Paid on 19 Nov 2026'));
+    expect(receipt.filename, 'Bloom-and-Bunch-Receipt.pdf');
+  });
   test(
     'earlier receipts can use delivery details from their checkout order',
     () {

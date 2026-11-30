@@ -2,6 +2,7 @@ import 'package:bloom_and_bunch_kl/core/widgets/page_navigation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import '../../core/constants/payment_modes.dart';
 import '../../core/services/order_service.dart';
 import 'order_support.dart';
 import '../../core/widgets/firestore_page.dart';
@@ -203,7 +204,7 @@ class _StoreOperationsScreenState extends State<StoreOperationsScreen> {
                             if (_view == 'Payments' &&
                                 doc.data()['orderMode'] != 'manual')
                               Text(
-                                'Payment mode: ${doc.data()['orderMode'] ?? 'Legacy'}. Online payments require gateway verification; demo orders are not receipts.',
+                                'Payment method: ${paymentMethodLabel(doc.data()['orderMode'])}. Online checkouts require provider verification.',
                               ),
                             if (_view == 'Feedback')
                               Text(

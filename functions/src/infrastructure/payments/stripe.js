@@ -30,7 +30,7 @@ function verifySession(session, payment, live) {
 function createStripeGateway({ secret, returnUrl, configuration, webhookSecret, client, live = false }) {
   const keyPattern = live ? /^(?:rk|sk)_live_/ : /^(?:rk|sk)_test_/;
   if (!client && !keyPattern.test(secret ?? ''))
-    d.fail(live ? 'Live Stripe Checkout is not configured.' : 'Stripe sandbox is not configured.', 'failed-precondition');
+    d.fail(live ? 'Live Stripe Checkout is not configured.' : 'Stripe Checkout is not configured.', 'failed-precondition');
   const stripe = client ?? new StripeClient(secret, { timeout: 15000, maxNetworkRetries: 1 });
   const sessions = stripe.checkout.sessions;
   function verifyEnvironment(payment) {

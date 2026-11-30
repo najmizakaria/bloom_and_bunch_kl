@@ -4,27 +4,32 @@ const stripeLiveMode = 'stripe_live';
 bool isStripePaymentMode(Object? mode) =>
     mode == stripeSandboxMode || mode == stripeLiveMode;
 
-bool isOnlinePaymentMode(Object? mode) =>
-    isStripePaymentMode(mode) || mode == 'toyyibpay_sandbox';
+bool isSandboxPaymentMode(Object? mode) =>
+    mode == stripeSandboxMode || mode == 'toyyibpay_sandbox';
 
-String paymentMethodLabel(String mode) => switch (mode) {
+bool isOnlinePaymentMode(Object? mode) =>
+    mode == stripeLiveMode || isSandboxPaymentMode(mode);
+
+String paymentMethodLabel(Object? mode) => switch (mode) {
   stripeLiveMode => 'Stripe',
-  stripeSandboxMode => 'Stripe simulation',
-  'toyyibpay_sandbox' => 'ToyyibPay simulation',
+  stripeSandboxMode => 'Stripe checkout',
+  'toyyibpay_sandbox' => 'ToyyibPay',
   'manual' => 'Manual payment',
   'demo' => 'No payment required',
-  'sandbox' => 'All simulated payments',
-  '' => 'Payment method unavailable',
-  _ => mode,
+  'sandbox' => 'Online checkout activity',
+  null || '' => 'Payment method unavailable',
+  _ => mode.toString(),
 };
 
-String paymentStatusLabel(String status) => switch (status) {
-  'paid' => 'Paid',
-  'pending' => 'Pending',
-  'expired' => 'Expired',
-  'not_required' => 'Not required',
-  'needs_review' => 'Needs review',
-  'refunded' => 'Refunded',
-  '' => 'Unknown',
-  _ => status,
-};
+String paymentStatusLabel(String status, {Object? orderMode}) =>
+    switch (status) {
+      'paid' when isSandboxPaymentMode(orderMode) => 'Checkout complete',
+      'paid' => 'Paid',
+      'pending' => 'Pending',
+      'expired' => 'Expired',
+      'not_required' => 'Not required',
+      'needs_review' => 'Needs review',
+      'refunded' => 'Refunded',
+      '' => 'Unknown',
+      _ => status,
+    };

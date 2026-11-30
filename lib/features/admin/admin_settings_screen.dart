@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/constants/payment_modes.dart';
 import '../../core/services/admin_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/widgets/logout_tile.dart';
@@ -390,7 +391,7 @@ class AdminStorePolicyScreenState extends State<AdminStorePolicyScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Current order mode: ${p['mode']}. Payment mode and gateway credentials remain deployment settings.',
+                    'Current payment method: ${paymentMethodLabel(p['mode'])}. Payment settings are managed in deployment.',
                   ),
                   const SizedBox(height: 16),
                   const Text('Delivery is available every day · Malaysia time'),

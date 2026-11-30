@@ -102,7 +102,7 @@ function createGateway({ secret, categoryCode, callbackUrl, returnUrl, fetchImpl
         userSecretKey: secret,
         categoryCode,
         billName: 'Bloom and Bunch Order',
-        billDescription: 'Sandbox bouquet order payment',
+        billDescription: 'Bouquet order payment',
         billPriceSetting: '1',
         billPayorInfo: '1',
         billAmount: String(payment.totalSen),

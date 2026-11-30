@@ -113,7 +113,7 @@ class AdminOverview extends StatelessWidget {
                   icon: Icons.payments_outlined,
                 ),
                 AdminMetric(
-                  'Simulated payments this month',
+                  'Completed checkout value this month',
                   amount('sandboxPaidSen'),
                   () => orders(
                     payment: 'paid',
@@ -121,7 +121,7 @@ class AdminOverview extends StatelessWidget {
                     dates: month,
                     dateField: 'paidAt',
                   ),
-                  icon: Icons.science_outlined,
+                  icon: Icons.receipt_long_outlined,
                 ),
                 AdminMetric(
                   DashboardOrderStatus.pendingPayment.label,

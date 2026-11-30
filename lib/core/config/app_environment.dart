@@ -3,7 +3,9 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../firebase_options.dart';
+import '../services/web_tab_session.dart';
 
 class AppEnvironment {
   static const name = String.fromEnvironment('APP_ENV', defaultValue: 'production');
@@ -29,5 +31,6 @@ class AppEnvironment {
       await FirebaseStorage.instance.useStorageEmulator(emulatorHost, const int.fromEnvironment('STORAGE_EMULATOR_PORT', defaultValue: 19199), automaticHostMapping: false);
       _connected = true;
     }
+    if (kIsWeb) await WebTabSession.initialize(FirebaseAuth.instance);
   }
 }

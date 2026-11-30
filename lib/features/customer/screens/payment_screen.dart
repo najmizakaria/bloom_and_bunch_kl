@@ -177,7 +177,9 @@ class _PaymentScreenState extends State<PaymentScreen>
     final message = payment == null
         ? 'Checking payment details…'
         : payment.paid
-        ? 'Payment verified. Your order can now be prepared and delivered.'
+        ? (payment.sandbox
+              ? 'Checkout complete. Your order can now be prepared and delivered.'
+              : 'Payment verified. Your order can now be prepared and delivered.')
         : payment.needsReview
         ? 'Your payment needs verification. Please wait or contact the store. Please do not create another order to retry payment.'
         : payment.status == 'expired'
@@ -195,7 +197,7 @@ class _PaymentScreenState extends State<PaymentScreen>
         children: [
           if (payment != null)
             Text(
-              'Total RM ${(payment.totalSen / 100).toStringAsFixed(2)}',
+              'Order total RM ${(payment.totalSen / 100).toStringAsFixed(2)}',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
           const SizedBox(height: 12),
@@ -243,8 +245,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                 decoration: const InputDecoration(
                   labelText: 'Your phone number for payment',
                   hintText: '0123456789',
-                  helperText:
-                      'Use your own contact number for the payment receipt.',
+                  helperText: 'Use your own contact number for checkout.',
                   helperMaxLines: 3,
                   border: OutlineInputBorder(),
                 ),
@@ -258,7 +259,7 @@ class _PaymentScreenState extends State<PaymentScreen>
           if (payment?.canPay == true)
             FilledButton(
               onPressed: _busy ? null : _pay,
-              child: const Text('Pay Now'),
+              child: const Text('Continue to payment'),
             ),
           if (_error != null)
             OutlinedButton(

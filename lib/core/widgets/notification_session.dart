@@ -80,11 +80,14 @@ class _NotificationSessionState extends State<NotificationSession> {
               message.data['adminUid'] != uid)) {
         return;
       }
+      final body = message.notification?.body;
+      if (message.data['customerId'] == uid &&
+          body?.startsWith('Your order is now ') == true) {
+        return;
+      }
       widget.messengerKey.currentState?.showSnackBar(
         SnackBar(
-          content: Text(
-            message.notification?.body ?? 'Your order has an update.',
-          ),
+          content: Text(body ?? 'Your order has an update.'),
           action: SnackBarAction(
             label: 'View',
             onPressed: () => _open(message),

@@ -136,7 +136,10 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
       order.orderStatus,
       receiptConfirmed: order.receiptConfirmed,
     );
-    final payment = paymentStatusLabel(order.paymentStatus);
+    final payment = paymentStatusLabel(
+      order.paymentStatus,
+      orderMode: order.orderMode,
+    );
     final method = paymentMethodLabel(order.orderMode);
     final ready = order.orderStatus == OrderStatuses.readyForDelivery;
     final assigned = order.orderStatus == OrderStatuses.riderAssigned;
@@ -497,7 +500,13 @@ class _OrderTimeline extends StatelessWidget {
     final recorded = [
       for (final entry in _events.entries)
         if (data[entry.key] case final Timestamp time)
-          (label: entry.value, time: time),
+          (
+            label:
+                entry.key == 'paidAt' && isSandboxPaymentMode(data['orderMode'])
+                ? 'Checkout complete'
+                : entry.value,
+            time: time,
+          ),
     ]..sort((a, b) => a.time.compareTo(b.time));
     return _OrderSection(
       title: 'Order timeline',

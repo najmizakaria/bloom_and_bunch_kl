@@ -385,6 +385,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                                 width: double.infinity,
                                 child: ViewPaymentReceiptButton(
                                   checkoutId: checkoutId,
+                                  orderMode: data['orderMode'],
                                 ),
                               ),
                             ],

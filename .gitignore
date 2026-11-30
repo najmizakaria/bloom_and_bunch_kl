@@ -71,8 +71,12 @@ android/key.properties
 *.jks
 *.keystore
 
-# Temporary files and dependencies
+# Generated deliverables and temporary files
+/output/
+/outputs/
 /tmp/
+
+# Dependencies
 node_modules/
 
 # Markdown files

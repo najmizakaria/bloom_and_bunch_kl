@@ -15,26 +15,39 @@ import '../../../core/utils/order_tracking_display.dart';
 import '../../../core/widgets/page_navigation.dart';
 
 class ViewPaymentReceiptButton extends StatelessWidget {
-  const ViewPaymentReceiptButton({super.key, required this.checkoutId});
+  const ViewPaymentReceiptButton({
+    super.key,
+    required this.checkoutId,
+    required this.orderMode,
+  });
 
   final String checkoutId;
+  final Object? orderMode;
 
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
     onPressed: () => Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => CheckoutReceiptScreen(checkoutId: checkoutId),
+        builder: (_) =>
+            CheckoutReceiptScreen(checkoutId: checkoutId, orderMode: orderMode),
       ),
     ),
     icon: const Icon(Icons.receipt_long_outlined),
-    label: const Text('View receipt'),
+    label: Text(
+      isSandboxPaymentMode(orderMode) ? 'View order summary' : 'View receipt',
+    ),
   );
 }
 
 class CheckoutReceiptScreen extends StatefulWidget {
-  const CheckoutReceiptScreen({super.key, required this.checkoutId});
+  const CheckoutReceiptScreen({
+    super.key,
+    required this.checkoutId,
+    required this.orderMode,
+  });
   final String checkoutId;
+  final Object? orderMode;
 
   @override
   State<CheckoutReceiptScreen> createState() => _CheckoutReceiptScreenState();
@@ -57,15 +70,12 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
     setState(() => _exporting = true);
     try {
       final bytes = await receipt.pdf();
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: 'Bloom-and-Bunch-Receipt${receipt.filenameSuffix}.pdf',
-      );
+      await Printing.sharePdf(bytes: bytes, filename: receipt.filename);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not export your receipt. Please retry.'),
+            content: Text('Could not export the PDF. Please retry.'),
           ),
         );
       }
@@ -79,22 +89,28 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
     backgroundColor: AppColors.softBlushStart,
     appBar: AppBar(
       leading: const PageBackButton(),
-      title: const Text('Payment receipt'),
+      title: Text(PaymentReceipt.titleFor(widget.orderMode)),
       backgroundColor: AppColors.softBlushStart,
     ),
     body: StreamBuilder(
       stream: _receipt,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _message('Could not load your receipt. Reopen to retry.');
+          return _message(
+            'Could not load your checkout details. Reopen to retry.',
+          );
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final data = snapshot.data!.data();
-        if (data == null) {
-          return _message('This checkout has no payment receipt.');
+        final stored = snapshot.data!.data();
+        if (stored == null) {
+          return _message('No details are available for this checkout.');
         }
+        final data = {
+          ...stored,
+          'orderMode': stored['orderMode'] ?? widget.orderMode,
+        };
 
         // Earlier receipts use the original checkout orders for missing details.
         final paidAt = data['paidAt'];
@@ -131,7 +147,7 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
                       (id) => orders[id]?['paymentStatus'] == 'paid',
                     ))) {
               return _message(
-                'Your receipt will appear once payment is verified.',
+                'Checkout details will appear after verification.',
               );
             }
             final originalPaidAt = ids
@@ -196,13 +212,6 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
                       color: AppColors.primaryDark,
                     ),
                   ),
-                  if (receipt.testPayment)
-                    const Text(
-                      'Sandbox · Test payment',
-                      style: AppTypography.supporting(
-                        color: AppColors.textMuted,
-                      ),
-                    ),
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -213,9 +222,9 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Amount paid',
-                          style: AppTypography.label(
+                        Text(
+                          receipt.totalLabel,
+                          style: const AppTypography.label(
                             color: AppColors.primaryDark,
                           ),
                         ),
@@ -225,9 +234,9 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
                             color: AppColors.primaryDark,
                           ),
                         ),
-                        if (receipt.paidOn != null)
+                        if (receipt.dateLine case final String dateLine)
                           Text(
-                            'Paid on ${receipt.paidOn}',
+                            dateLine,
                             style: const AppTypography.caption(
                               color: AppColors.textMuted,
                             ),
@@ -270,7 +279,7 @@ class _CheckoutReceiptScreenState extends State<CheckoutReceiptScreen> {
                   const Divider(height: 28),
                   for (final line in receipt.subtotals)
                     _amountRow(line.label, line.amount),
-                  _amountRow('Total paid', receipt.amount, bold: true),
+                  _amountRow(receipt.totalLabel, receipt.amount, bold: true),
                 ],
               ),
             ),
@@ -336,9 +345,7 @@ class PaymentReceipt {
     Map<String, dynamic>? deliveryOrder,
   }) : amount = _money((data['totalSen'] as num?) ?? 0),
        paidOn = paidAt == null ? null : malaysiaTime(paidAt),
-       testPayment =
-           isOnlinePaymentMode(data['orderMode']) &&
-           data['orderMode'] != stripeLiveMode,
+       orderMode = data['orderMode'],
        paymentMethod = switch (data['orderMode']) {
          stripeSandboxMode || stripeLiveMode => 'Stripe',
          'toyyibpay_sandbox' => 'ToyyibPay',
@@ -389,17 +396,28 @@ class PaymentReceipt {
 
   final String amount;
   final String? paidOn;
-  final bool testPayment;
+  final Object? orderMode;
   final String? paymentMethod;
   final String deliveryDetails;
   final List<ReceiptGroup> groups;
   late final List<({String label, String amount})> subtotals;
-  String get filenameSuffix {
+  static String titleFor(Object? mode) =>
+      isSandboxPaymentMode(mode) ? 'Order summary' : 'Payment receipt';
+
+  String get title => titleFor(orderMode);
+  bool get _isOrderSummary => isSandboxPaymentMode(orderMode);
+  String get totalLabel => _isOrderSummary ? 'Order total' : 'Total paid';
+  String? get dateLine => paidOn == null
+      ? null
+      : '${_isOrderSummary ? 'Checkout completed on' : 'Paid on'} $paidOn';
+
+  String get filename {
     final title = groups.firstOrNull?.title ?? '';
     final number = RegExp(
       r'^Order #([A-Za-z0-9]+)$',
     ).firstMatch(title)?.group(1);
-    return number == null ? '' : '-$number';
+    final kind = _isOrderSummary ? 'Order-Summary' : 'Receipt';
+    return 'Bloom-and-Bunch-$kind${number == null ? '' : '-$number'}.pdf';
   }
 
   static String _money(num sen) => 'RM ${(sen / 100).toStringAsFixed(2)}';
@@ -480,13 +498,12 @@ class PaymentReceipt {
           pw.Text(StoreDetails.pickupAddress),
           pw.Text(StoreDetails.website),
           pw.SizedBox(height: 16),
-          pw.Text(
-            'Payment receipt',
-            style: pw.TextStyle(fontSize: 20, color: brown),
-          ),
-          if (testPayment) pw.Text('Test payment · Sandbox'),
-          if (paidOn != null) pw.Text('Paid on $paidOn'),
-          if (paymentMethod != null) pw.Text('Paid via $paymentMethod'),
+          pw.Text(title, style: pw.TextStyle(fontSize: 20, color: brown)),
+          if (dateLine case final String line) pw.Text(line),
+          if (paymentMethod != null)
+            pw.Text(
+              '${_isOrderSummary ? 'Checkout via' : 'Paid via'} $paymentMethod',
+            ),
           if (deliveryDetails.isNotEmpty) ...[
             pw.SizedBox(height: 14),
             pw.Text('Deliver to', style: heading),
@@ -506,7 +523,7 @@ class PaymentReceipt {
           ],
           pw.Divider(color: brown),
           for (final line in subtotals) amountRow(line.label, line.amount),
-          amountRow('Total paid', amount),
+          amountRow(totalLabel, amount),
         ],
       ),
     );

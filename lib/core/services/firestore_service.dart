@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../models/user_model.dart';
+import 'web_tab_session.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -21,6 +24,17 @@ class FirestoreService {
   /// Changes only the dashboard currently in use. Role entitlements are
   /// server-controlled and rules verify that [activeRole] is owned.
   Future<void> switchActiveRole(String uid, String activeRole) async {
+    if (kIsWeb) {
+      final user = await getUserData(uid);
+      if (FirebaseAuth.instance.currentUser?.uid != uid ||
+          user == null ||
+          user.accountSuspended ||
+          !user.roles.contains(activeRole)) {
+        throw StateError('This dashboard is unavailable for your account.');
+      }
+      WebTabSession.selectDashboard(uid, activeRole);
+      return;
+    }
     await _db.collection('users').doc(uid).update({
       'activeRole': activeRole,
       'updatedAt': FieldValue.serverTimestamp(),
